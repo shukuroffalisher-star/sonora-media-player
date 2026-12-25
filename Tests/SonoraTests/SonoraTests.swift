@@ -205,6 +205,17 @@ private let home: URL = {
         #expect(Updater.parse(json("null")) == nil)
     }
 
+    @Test func updateAnswers() {
+        let json = Data(#"{"tag_name":"v0.4.1","body":"","assets":[{"name":"latest.json","size":1,"browser_download_url":"https://e.com/l","digest":"sha256:1"},{"name":"S.dmg","size":5,"browser_download_url":"https://e.com/a.dmg","digest":"sha256:abc"}]}"#.utf8)
+        guard case .available(let r) = Updater.verdict(json, 200, now: "0.4.0") else { Issue.record("не видно новой версии"); return }
+        #expect(r.url.absoluteString == "https://e.com/a.dmg" && r.sha256 == "abc")
+        #expect(Updater.verdict(json, 200, now: "0.4.1") == .latest)
+        #expect(Updater.verdict(Data("{}".utf8), 403) == .failed("GitHub просит подождать, попробуйте через час"))
+        for (data, code) in [(nil, 200), (Data(), 404), (Data("<html>".utf8), 200)] as [(Data?, Int)] {
+            guard case .failed = Updater.verdict(data, code) else { Issue.record("\(code)"); continue }
+        }
+    }
+
     @Test func scenes() {
         let videos = [Scene.File(name: "a", height: 2160, size: 1, sha256: ""), Scene.File(name: "b", height: 1080, size: 1, sha256: "")]
         #expect(Scene.choose(videos, 720)?.name == "b" && Scene.choose(videos, 1440)?.name == "a" && Scene.choose(videos, 4320)?.name == "a")

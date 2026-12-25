@@ -30,26 +30,37 @@ final class Updater {
         // уже поставленную версию проверкой не теряем
         if busy || status == .ready { return }
         status = .checking
-        let api = ProcessInfo.processInfo.environment["SONORA_RELEASES"]
-            ?? Self.home.replacingOccurrences(of: "https://github.com/", with: "https://api.github.com/repos/") + "/releases/latest"
-        guard let url = URL(string: api) else { return }
+        let own = ProcessInfo.processInfo.environment["SONORA_RELEASES"]?.split(separator: " ").map(String.init)
+        ask(own ?? Self.sources)
+    }
+
+    /// Файл рядом с установщиком отдаётся без ограничений. У API лимит 60 запросов
+    /// в час на адрес, поэтому он запасной.
+    private static let sources = [
+        home + "/releases/latest/download/latest.json",
+        home.replacingOccurrences(of: "https://github.com/", with: "https://api.github.com/repos/") + "/releases/latest",
+    ]
+
+    private func ask(_ sources: [String]) {
+        guard let first = sources.first, let url = URL(string: first) else { return status = .failed("нет связи с GitHub, попробуйте позже") }
         var ask = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
-        ask.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         ask.setValue("Sonora", forHTTPHeaderField: "User-Agent")
         URLSession.shared.dataTask(with: ask) { data, answer, _ in
-            let code = (answer as? HTTPURLResponse)?.statusCode ?? 200
-            let result: Status
-            if let data, code == 200 {
-                let release = Self.parse(data)
-                result = release.map { Self.newer($0.version, Self.version) ? .available($0) : .latest } ?? .latest
-            } else if data == nil {
-                result = .failed("нет связи с GitHub, попробуйте позже")
-            } else {
-                // выпусков ещё нет
-                result = code == 404 ? .latest : .failed("GitHub ответил ошибкой \(code)")
+            let result = Self.verdict(data, (answer as? HTTPURLResponse)?.statusCode ?? 200)
+            DispatchQueue.main.async { [self] in
+                if case .failed = result, sources.count > 1 { return self.ask(Array(sources.dropFirst())) }
+                status = result
             }
-            DispatchQueue.main.async { self.status = result }
         }.resume()
+    }
+
+    /// Что значит ответ сервера.
+    static func verdict(_ data: Data?, _ code: Int, now version: String = version) -> Status {
+        guard let data else { return .failed("нет связи с GitHub, попробуйте позже") }
+        if code == 403 || code == 429 { return .failed("GitHub просит подождать, попробуйте через час") }
+        if code != 200 { return .failed("GitHub ответил ошибкой \(code), попробуйте позже") }
+        guard let r = parse(data) else { return .failed("ответ GitHub не похож на выпуск, попробуйте позже") }
+        return newer(r.version, version) ? .available(r) : .latest
     }
 
     func install() {

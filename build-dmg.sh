@@ -26,4 +26,15 @@ cat > "$STAGE/Как установить.txt" <<'T'
 T
 hdiutil create -quiet -ov -volname "Sonora Media Player $VERSION" -srcfolder "$STAGE" \
     -fs HFS+ -format UDZO "$DMG"
-echo "Готово: $DMG"
+# по этому файлу приложение узнаёт о новой версии
+python3 - "$VERSION" "$DMG" > build/latest.json <<'P'
+import hashlib, json, os, re, sys
+version, dmg = sys.argv[1:]
+notes = re.search(r"^## " + re.escape(version) + r"\b[^\n]*\n(.*?)(?=^## |\Z)", open("CHANGELOG.md", encoding="utf-8").read(), re.S | re.M)
+name = os.path.basename(dmg)
+print(json.dumps({"tag_name": "v" + version, "body": notes.group(1).strip() if notes else "", "assets": [{
+    "name": name, "size": os.path.getsize(dmg),
+    "browser_download_url": f"https://github.com/shukuroffalisher-star/sonora-media-player/releases/download/v{version}/{name}",
+    "digest": "sha256:" + hashlib.sha256(open(dmg, "rb").read()).hexdigest()}]}, ensure_ascii=False, indent=1))
+P
+echo "Готово: $DMG и build/latest.json"
