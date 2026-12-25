@@ -24,7 +24,7 @@
 - Обновляется через интернет, с этой страницы
 
 ## Установка
-[Скачайте установщик `.dmg`](https://github.com/shukuroffalisher-star/sonora-media-player/releases/latest), откройте его и перетащите приложение в «Программы». Нужен Mac с Apple Silicon и macOS 12 или новее.
+[Скачайте установщик `.dmg`](https://github.com/shukuroffalisher-star/sonora-media-player/releases/latest), откройте его и перетащите приложение в «Программы». Нужен Mac с Apple Silicon и macOS 13 или новее.
 
 У приложения пока нет платной подписи Apple, поэтому при первом запуске macOS его остановит. Откройте «Системные настройки», раздел «Конфиденциальность и безопасность», и нажмите «Всё равно открыть».
 
@@ -44,11 +44,11 @@
 
 ## Сборка
 ```
-cargo test
 ./build-app.sh
+swift test
 open "build/Sonora Media Player.app"
 ```
-Нужны Rust, python3 и инструменты командной строки Apple. При первой сборке скрипт сам скачает исходники ffmpeg и dav1d, сверит контрольные суммы и соберёт их (пара минут). Установщик собирает `./build-dmg.sh`.
+Приложение написано на Swift, картинку и звук разбирает ffmpeg. Нужны python3 и инструменты командной строки Apple, сам Xcode не нужен. При первой сборке скрипт `./build-ffmpeg.sh` скачает исходники ffmpeg и dav1d, сверит контрольные суммы и соберёт их (пара минут). Установщик собирает `./build-dmg.sh`.
 
 Хотите помочь? Прочитайте [CONTRIBUTING.md](CONTRIBUTING.md). Что менялось, записано в [CHANGELOG.md](CHANGELOG.md).
 

@@ -1,0 +1,315 @@
+import AppKit
+import Testing
+@testable import Sonora
+
+/// Тесты не трогают настоящий профиль: у них своя домашняя папка.
+/// Удаляется системой вместе с временными файлами.
+private let home: URL = {
+    let f = FileManager.default.temporaryDirectory.appendingPathComponent("sonora-tests-\(getpid())")
+    try? FileManager.default.createDirectory(at: f, withIntermediateDirectories: true)
+    setenv("HOME", f.path, 1)
+    return f
+}()
+
+@Suite struct Sound {
+    /// Во сколько раз, в дБ, меняется синус заданной частоты.
+    private func gain(_ tone: Tone, _ frequency: Float) -> Float {
+        var x = (0..<48000).flatMap { i -> [Float] in let v = sin(2 * .pi * frequency * Float(i) / 48000) * 0.1; return [v, v] }
+        let before = x[48000...].reduce(0) { $0 + $1 * $1 }
+        Filter().run(&x, frames: 48000, tone: tone)
+        return 10 * log10(x[48000...].reduce(0) { $0 + $1 * $1 } / before)
+    }
+
+    @Test func bandsChangeOnlyTheirSound() {
+        var t = Tone()
+        t.equalizer.on = true
+        t.equalizer.bands[5] = 6
+        #expect(abs(gain(t, 1000) - 6) < 0.2)
+        #expect(abs(gain(t, 62)) < 0.3)
+        t.equalizer.pre = -6
+        #expect(abs(gain(t, 1000)) < 0.2)
+        t.equalizer.on = false
+        #expect(gain(t, 1000) == 0)
+    }
+
+    @Test func neverClips() {
+        var t = Tone()
+        t.equalizer = Equalizer(on: true, pre: 12, bands: [Double](repeating: 12, count: 10))
+        var x = (0..<20000).flatMap { i -> [Float] in i / 50 % 2 == 0 ? [1, -1] : [-1, 1] }
+        Filter().run(&x, frames: 20000, tone: t)
+        #expect(x.allSatisfy { abs($0) <= 1 })
+    }
+
+    @Test func balanceQuietsTheOtherSide() {
+        var x = [Float](repeating: 0.5, count: 256)
+        Filter().run(&x, frames: 128, tone: Tone(balance: 0.25))
+        #expect(abs(x[254] - 0.375) < 1e-5 && abs(x[255] - 0.5) < 1e-5)
+        var y: [Float] = [1, 0, 0.4, 0.2]
+        Filter().run(&y, frames: 2, tone: Tone(mono: true))
+        #expect(y[0] == y[1] && abs(y[2] - 0.3) < 1e-5)
+    }
+
+    @Test func resampleKeepsPeaks() {
+        #expect(resample([0.1, 0.9, 0.2, 0.3], 2) == [0.9, 0.3])
+        #expect(resample([0.5, 1], 4) == [0.5, 0.5, 1, 1])
+        #expect(resample([], 2) == [0, 0])
+        #expect(resample([1], 0) == [])
+    }
+
+    @Test func toneLandsInItsBand() {
+        let bars = { (f: Float) in analyze((0..<2048).map { sin(2 * .pi * f * Float($0) / 48000) * 0.5 }) }
+        let low = bars(100), high = bars(6000)
+        #expect(low.firstIndex(of: low.max()!)! < high.firstIndex(of: high.max()!)!)
+        #expect(analyze([Float](repeating: 0, count: 2048)).allSatisfy { $0 == 0 })
+    }
+
+    @Test func meterFallsToZero() {
+        var m = Meter()
+        m.update([Float](repeating: 1, count: bandCount), 0.016)
+        #expect(!m.still && m.bars[0] == 1)
+        for _ in 0..<300 { m.update(nil, 0.016) }
+        #expect(m.still)
+    }
+}
+
+@Suite struct Lists {
+    @Test func playlists() {
+        let m3u = "\u{feff}#EXTM3U\n#EXTINF:5,Имя\nsub/a=b.mp3\r\n/abs/b.flac\nhttps://radio.example/live\nnotes.txt\n"
+        let files = parseList(m3u, folder: "/music")
+        #expect(files == ["/music/sub/a=b.mp3", "/abs/b.flac", "https://radio.example/live"])
+        #expect(parseList("[playlist]\nFile1=a.mp3\nTitle1=A\nLength1=5\nNumberOfEntries=1\nVersion=2\n", folder: "/music") == ["/music/a.mp3"])
+        #expect(parseList(writeList(files.map { ($0, "Имя", 5) }), folder: "/music") == files)
+    }
+
+    @Test func draggingRows() {
+        #expect(reorder(5, marked: [1, 3], to: 0) == [1, 3, 0, 2, 4])
+        #expect(reorder(5, marked: [1, 3], to: 5) == [0, 2, 4, 1, 3])
+        #expect(reorder(5, marked: [1, 3], to: 3) == [0, 2, 1, 3, 4])
+    }
+
+    @Test func abLoop() {
+        let start = AbLoop.off.press(10)
+        #expect(start.press(9) == .off.press(10))
+        let l = start.press(20)
+        #expect(l.jump(19.9) == nil && l.jump(20) == 10)
+        #expect(l.press(1) == .off)
+    }
+
+    @Test func nextTrack() {
+        #expect(nextIndex(0, 3, .off, manual: false) == 1)
+        #expect(nextIndex(2, 3, .off, manual: false) == nil)
+        #expect(nextIndex(2, 3, .all, manual: false) == 0)
+        #expect(nextIndex(1, 3, .one, manual: false) == 1)
+        #expect(nextIndex(1, 3, .one, manual: true) == 2)
+        #expect(nextIndex(0, 0, .all, manual: false) == nil)
+    }
+
+    @Test func resumeOnlyLongRecordings() {
+        #expect(resumePoint(100, 240) == nil)
+        #expect(resumePoint(1000, 5400) == 1000)
+        #expect(resumePoint(5390, 5400) == nil)
+        #expect(resumePoint(5, 5400) == nil)
+    }
+
+    @Test func fileTypes() {
+        #expect(isMedia("a/Песня.MP3") && !isVideo("a/b.mp3"))
+        #expect(isMedia("a/Кино.MKV") && isVideo("a/Кино.MKV"))
+        #expect(!isMedia("a/cover.jpg"))
+    }
+}
+
+@Suite struct LinksFromTheWeb {
+    @Test func youTube() {
+        for link in ["https://www.youtube.com/watch?v=aqz-KE-bpKQ", "https://youtu.be/aqz-KE-bpKQ?si=abc", "https://m.youtube.com/watch?app=desktop&v=aqz-KE-bpKQ",
+                     "https://youtube.com/shorts/aqz-KE-bpKQ", "https://www.youtube.com/live/aqz-KE-bpKQ?feature=share", "https://music.youtube.com/watch?v=aqz-KE-bpKQ"] {
+            #expect(embed(link) == .youTube(video: "aqz-KE-bpKQ", list: "", start: 0), "\(link)")
+        }
+        #expect(embed("https://youtu.be/aqz-KE-bpKQ?t=1m30s") == .youTube(video: "aqz-KE-bpKQ", list: "", start: 90))
+        #expect(embed("https://www.youtube.com/playlist?list=PL123") == .youTube(video: "", list: "PL123", start: 0))
+        // чужой код в номере ролика не проходит
+        #expect(embed("https://youtu.be/a';alert(1)//") == nil)
+        #expect(embed("https://www.youtube.com/@channel") == nil)
+    }
+
+    @Test func otherServices() {
+        #expect(embed("https://vimeo.com/76979871") == .vimeo("76979871"))
+        #expect(embed("https://vimeo.com/76979871/abc123") == .vimeo("76979871?h=abc123"))
+        #expect(embed("https://www.twitch.tv/nasa") == .twitch("channel:\"nasa\""))
+        for (link, part) in [("https://rutube.ru/video/0123456789abcdef0123456789abcdef/", "embed/0123456789abcdef"), ("https://vk.com/video-123_456", "oid=-123&id=456"),
+                             ("https://vkvideo.ru/video-123_456?list=1", "oid=-123&id=456"), ("https://vk.com/feed?z=video-123_456%2Fabc", "oid=-123&id=456"),
+                             ("https://www.dailymotion.com/video/x8abcd", "video=x8abcd")] {
+            guard case .frame(_, let url)? = embed(link) else { Issue.record("\(link)"); continue }
+            #expect(url.contains(part), "\(url)")
+        }
+        #expect(embed("https://example.com/video.mp4") == nil)
+    }
+
+    /// Обрывки адресов не должны ронять разбор.
+    @Test func brokenLinks() {
+        for link in ["https://", "https:///", "https://?", "https://vk.com", "https://vk.com/video", "https://vk.com/video%", "https://vk.com/?z=%", "https://vk.com/clip_",
+                     "https://youtu.be/", "https://youtu.be/?t=99999999999999999999", "https://soundcloud.com/a/%zz", "https://vimeo.com/", "https://twitch.tv/videos", "https://#", "https://:80/"] {
+            _ = embed(link)
+            _ = linkTitle(link)
+            _ = linkHost(link)
+        }
+        #expect(secondsIn("1h2m3s") == 3723 && secondsIn("99999999999999999999") > 0)
+    }
+
+    @Test func pastedText() {
+        #expect(findLinks("смотри: youtu.be/aqz-KE-bpKQ и <https://example.com/a.mp3>, и/или 1/2") == ["https://youtu.be/aqz-KE-bpKQ", "https://example.com/a.mp3"])
+        #expect(!isLink("/Users/me/http.mp3"))
+    }
+
+    @Test func pageAnswers() {
+        let s = WebStatus(["p": true, "t": 12.5, "d": 60.0, "n": " Имя ", "e": false, "x": 0])
+        #expect(s.known && s.playing && s.time == 12.5 && s.title == "Имя")
+        #expect(!WebStatus(["u": 1]).known && !WebStatus(nil).known)
+        #expect(WebStatus(["t": Double.nan, "d": -5.0]).time == 0)
+    }
+
+    @Test func bestStreamUpTo1080() {
+        let list = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=640x360\na.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=9,RESOLUTION=3840x2160\nb.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=5,RESOLUTION=1920x1080\nc/c.m3u8\n"
+        #expect(pickStream(list, URL(string: "https://x.example/v/main.m3u8")!) == "https://x.example/v/c/c.m3u8")
+        #expect(pickStream("#EXTM3U\n#EXTINF:5,\na.ts\n", URL(string: "https://x.example/")!) == nil)
+        #expect(pickStream("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1", URL(string: "https://x.example/")!) == nil)
+    }
+}
+
+@Suite struct Saved {
+    @Test func keysSwap() throws {
+        var s = Settings()
+        s.bind(.next, Key.named("P")!)
+        #expect(s.key(.next).name == "P" && s.key(.previous).name == "N")
+        s.bind(.mute, Key.named("Q")!)
+        #expect(s.fill("Звук ({mute}), {toggle}, {step}") == "Звук (Q), пробел, 5")
+        var state = State()
+        state.settings = s
+        #expect(State.read(try state.json()) == state)
+        #expect(Set(Key.all.map(\.code)).count == Key.all.count)
+    }
+
+    @Test func nonsenseIsRepaired() {
+        let s = State.read(Data(#"{"volume":"громко","playlist":["/a.mp3"],"settings":{"zoom":-5,"kind":"Alien","step":1e308},"equalizer":{"bands":[1]},"repeat":"Never"}"#.utf8))
+        #expect(s != nil && s!.equalizer.bands.count == 10 && s!.settings.zoom > 0 && s!.repeat == .off && (0...1).contains(s!.volume))
+        #expect(State.read(Data("{обрыв".utf8)) == nil)
+    }
+
+    @Test func versions() {
+        #expect(Updater.newer("0.10.0", "0.9.9") && Updater.newer("1.0", "0.9.9"))
+        #expect(!Updater.newer("0.3.0", "0.3.0") && !Updater.newer("0.2.9", "0.3.0") && !Updater.newer("мусор", "0.3.0"))
+    }
+
+    @Test func releaseWithoutChecksumIsRefused() {
+        let json = { (digest: String) in Data(#"{"tag_name":"v0.4.0","body":"Новое","assets":[{"name":"S.dmg","size":5,"browser_download_url":"https://example.com/a.dmg","digest":\#(digest)}]}"#.utf8) }
+        #expect(Updater.parse(json(#""sha256:abc""#))?.version == "0.4.0")
+        #expect(Updater.parse(json("null")) == nil)
+    }
+
+    @Test func scenes() {
+        let videos = [Scene.File(name: "a", height: 2160, size: 1, sha256: ""), Scene.File(name: "b", height: 1080, size: 1, sha256: "")]
+        #expect(Scene.choose(videos, 720)?.name == "b" && Scene.choose(videos, 1440)?.name == "a" && Scene.choose(videos, 4320)?.name == "a")
+        #expect(Scene.choose([], 1080) == nil)
+        let json = { (n: String) in Data(#"[{"id":"x","title":"Х","videos":[{"name":"\#(n)","height":1080,"size":1,"sha256":""}]}]"#.utf8) }
+        #expect(Scene.parse(json("fire-1080.mp4"))?.count == 1)
+        for bad in ["../x.mp4", "/etc/x", ".hidden", ""] { #expect(Scene.parse(json(bad))?.isEmpty == true, "\(bad)") }
+        #expect(Scene.parse(Data("<html>".utf8)) == nil)
+        #expect(heightFor("Apple M1") == 1440 && heightFor("Apple M4 Pro") == 2160 && heightFor("Intel") == 1080)
+    }
+}
+
+@Suite struct Films {
+    @Test func subtitles() throws {
+        let file = home.appendingPathComponent("a.srt")
+        let text = "1\n00:00:01,000 --> 00:00:02,500\n<i>Привет</i>\nмир\n\n2\n00:01:00,000 --> 00:01:01,000\nДва\n"
+        for encoding in [String.Encoding.utf8, .windowsCP1251, .utf16] {
+            try text.data(using: encoding)!.write(to: file)
+            let s = readSubtitles("/film.mkv", .file(file.path), Cancel())
+            #expect(s.first == Subtitle(from: 1, to: 2.5, text: "Привет\nмир") && s.count == 2, "\(encoding)")
+        }
+        #expect(plainSubtitle(#"0,0,Default,,0,0,0,,{\an8}Раз\NДва, три"#) == "Раз\nДва, три")
+    }
+
+    @Test func trackByLanguage() {
+        #expect(trackIn(["English", "Русский"], "nonsense") == nil)
+        #expect(trackIn([], "rus") == nil)
+    }
+}
+
+@Suite struct Magnet {
+    let main = CGRect(x: 100, y: 400, width: 460, height: 178)
+
+    @Test func list() {
+        let home = dockedFrame(.list, main: main, height: 210)
+        #expect(home.maxY == main.minY - gap && home.width == main.width)
+        #expect(sticks(.list, main: main, window: home.offsetBy(dx: 40, dy: -15)))
+        #expect(!sticks(.list, main: main, window: home.offsetBy(dx: 0, dy: -80)))
+        #expect(!sticks(.list, main: main, window: home.offsetBy(dx: 1200, dy: 0)))
+    }
+
+    @Test func video() {
+        let home = dockedFrame(.video, main: main, height: 260)
+        #expect(home.minY == main.maxY + gap)
+        #expect(sticks(.video, main: main, window: home.offsetBy(dx: 0, dy: 20)))
+        #expect(!sticks(.video, main: main, window: home.offsetBy(dx: 0, dy: 40)))
+    }
+}
+
+/// Настоящие окна и настоящие нажатия, только далеко за краем экрана.
+@MainActor @Suite struct Keyboard {
+    @Test func keys() throws {
+        let folder = home.path
+        try #require(State.folder.path.hasPrefix(folder))
+        _ = NSApplication.shared
+        let player = Player(), ui = player.ui
+        ui.main.setFrameOrigin(NSPoint(x: -9000, y: -9000))
+        ui.main.orderBack(nil)
+        defer { ui.main.orderOut(nil) }
+        let press = { (code: UInt16, flags: NSEvent.ModifierFlags, again: Bool) in
+            ui.key(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: ui.main.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: again, keyCode: code)!)
+        }
+        player.set(volume: 0.5)
+        #expect(press(126, [], false) && abs(player.state.volume - 0.55) < 1e-6)
+        #expect(press(126, [], true) && abs(player.state.volume - 0.6) < 1e-6) // удержание
+        #expect(press(125, [], false) && abs(player.state.volume - 0.55) < 1e-6)
+        #expect(press(30, [], false) && player.speed > 1)
+        #expect(press(33, [], false) && player.speed == 1)
+        // незнакомая клавиша и сочетания с Command уходят системе
+        #expect(!press(12, [], false) && !press(45, .command, false))
+        // пустой список: ничего не падает
+        for code: UInt16 in [49, 45, 35, 124, 123, 46, 46, 3, 1, 51, 117, 36, 76] { #expect(press(code, [], false), "\(code)") }
+        player.state.settings.bind(.louder, Key.named("Q")!)
+        let before = player.state.volume
+        #expect(press(12, [], false) && player.state.volume > before)
+    }
+
+    /// Плейлист отрывают за полосу и возвращают обратно; плеер уводит прилипших за собой.
+    @Test func tearOffAndReturn() throws {
+        let folder = home.path
+        try #require(State.folder.path.hasPrefix(folder))
+        _ = NSApplication.shared
+        let player = Player(), ui = player.ui
+        player.state.playlistWindow = Panel()
+        // совсем за край система окна не пускает, поэтому они на экране, но прозрачные
+        for w in [ui.main, ui.list.window] { (w.alphaValue, w.ignoresMouseEvents) = (0, true) }
+        let corner = NSScreen.main?.visibleFrame ?? .zero
+        ui.main.setFrameOrigin(NSPoint(x: corner.minX + 200, y: corner.minY + 500))
+        ui.main.orderBack(nil)
+        ui.list.show()
+        defer { ui.list.hide(); ui.main.orderOut(nil) }
+        let there = { dockedFrame(.list, main: ui.main.frame, height: ui.list.window.frame.height) }
+        let pull = { (x: CGFloat, y: CGFloat) in
+            ui.list.drag(.began, mouse: .zero)
+            ui.list.drag(.moved, mouse: CGPoint(x: x, y: y))
+            ui.list.drag(.ended, mouse: CGPoint(x: x, y: y))
+        }
+        #expect(ui.list.window.frame == there() && ui.list.window.parent === ui.main)
+        pull(10, -12) // чуть-чуть: магнит держит
+        #expect(ui.list.panel.docked && ui.list.window.frame == there())
+        pull(120, -150)
+        #expect(!ui.list.panel.docked && ui.list.window.parent == nil && ui.list.window.frame.origin == CGPoint(x: there().minX + 120, y: there().minY - 150))
+        pull(-110, 140) // не ровно, но рядом
+        #expect(ui.list.panel.docked && ui.list.window.frame == there() && ui.list.window.parent === ui.main)
+        ui.main.setFrameOrigin(NSPoint(x: corner.minX + 320, y: corner.minY + 450))
+        #expect(ui.list.window.frame == there())
+    }
+}

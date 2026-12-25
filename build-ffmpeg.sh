@@ -1,5 +1,5 @@
 #!/bin/sh
-# Собирает ffmpeg и ffprobe для Sonora в папку vendor/ffmpeg.
+# Собирает библиотеки ffmpeg для Sonora в папку vendor/ffmpeg.
 # Читает файлы и ссылки, сам ничего не раздаёт, без частей под GPL: лицензия LGPL 2.1.
 # Нужны инструменты командной строки Apple и python3.
 set -eu
@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 OUT="$PWD/vendor/ffmpeg"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/sonora-ffmpeg.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
-export MACOSX_DEPLOYMENT_TARGET=12.0
+export MACOSX_DEPLOYMENT_TARGET=13.0
 JOBS=$(sysctl -n hw.ncpu)
 
 fetch() { # адрес, контрольная сумма, папка
@@ -49,27 +49,26 @@ cd "$WORK/ffmpeg"
 {
     PKG_CONFIG_LIBDIR="$WORK/libs/lib/pkgconfig" ./configure \
         --cc=clang --pkg-config-flags=--static --extra-libs=-liconv --disable-autodetect \
-        --disable-doc --disable-debug --disable-ffplay \
+        --prefix="$WORK/ready" --disable-doc --disable-debug --disable-programs --disable-avdevice \
         --enable-libdav1d --enable-videotoolbox --enable-zlib --enable-bzlib --enable-iconv \
-        --enable-securetransport --enable-libxml2 \
-        --disable-encoders --enable-encoder=pcm_f32le,rawvideo,subrip,srt,png,wrapped_avframe \
-        --disable-muxers --enable-muxer=pcm_f32le,rawvideo,srt,image2,null \
-        --disable-protocols --enable-protocol=file,pipe,data,crypto,tcp,udp,rtp,tls,http,https,httpproxy,rtmp,rtmps \
-        --disable-indevs --enable-indev=lavfi --disable-outdevs \
-        --disable-filters \
-        --enable-filter=scale,scale_vt,hwdownload,hwupload,format,null,fps,trim,setpts,transpose,hflip,vflip,rotate,crop,bwdif,aresample,atempo,aformat,anull,apad,atrim,asetpts,anullsrc &&
-        make -j"$JOBS" ffmpeg ffprobe
+        --enable-securetransport --enable-libxml2 --enable-pic \
+        --disable-encoders --enable-encoder=png --disable-muxers \
+        --disable-protocols --enable-protocol=file,data,crypto,tcp,udp,rtp,tls,http,https,httpproxy,rtmp,rtmps,hls \
+        --disable-filters --enable-filter=bwdif,format,scale,null &&
+        make -j"$JOBS" install
 } >"$WORK/log" 2>&1 || { tail -30 "$WORK/log"; exit 1; }
 
-mkdir -p "$OUT"
-cp ffmpeg ffprobe "$OUT/"
-strip "$OUT/ffmpeg" "$OUT/ffprobe"
+rm -rf "$OUT"
+mkdir -p "$OUT/lib"
+cp "$WORK/ready/lib/"*.a "$WORK/libs/lib/libdav1d.a" "$OUT/lib/"
+cp -R "$WORK/ready/include" "$OUT/include"
+strip -S "$OUT/lib/"*.a 2>/dev/null || true
 {
     echo "Sonora использует FFmpeg 9.1 (LGPL 2.1 или новее) и dav1d 1.5.5 (BSD 2-Clause)."
     echo "Исходный код: https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz"
     echo "и https://code.videolan.org/videolan/dav1d/-/archive/1.5.5/dav1d-1.5.5.tar.bz2"
-    echo "Сборка описана в build-ffmpeg.sh. FFmpeg лежит отдельными программами"
-    echo "в Contents/MacOS, их можно заменить своей сборкой."
+    echo "Код Sonora открыт. Чтобы заменить FFmpeg своей сборкой, поменяйте build-ffmpeg.sh"
+    echo "и соберите приложение заново: https://github.com/shukuroffalisher-star/sonora-media-player"
     printf '\n===== FFmpeg =====\n\n'
     cat COPYING.LGPLv2.1
     printf '\n===== dav1d =====\n\n'
