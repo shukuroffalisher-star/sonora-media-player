@@ -55,12 +55,24 @@
 | Луна над плато | ESO/B. Tafreshi (twanight.org), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Под звёздами | ESO/B. Tafreshi, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Луна в сумерках | ESO/B. Tafreshi (twanight.org), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Янтарная луна | ESO/B. Tafreshi, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Восход Галактики | ESO/B. Tafreshi, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Млечный Путь над горой | ESO/B. Tafreshi, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Орион | ESO/B. Tafreshi (twanight.org), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Южный Крест | ESO/B. Tafreshi (twanight.org), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Огни на горизонте | ESO/P. Horálek, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Зелёное небо | ESO/J. Pérez, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Магеллановы Облака | ESO/C. Malin, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Синяя ночь | ESO/A. Duro, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 ## Природа
 | Сцена | Автор и лицензия |
 | --- | --- |
 | Закат над облаками | ESO/L. Calçada, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Алые облака | ESO/B. Tafreshi (twanight.org), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Море облаков | ESO/F. Char, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Последний свет | ESO/B. Tafreshi, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Туман в лунном свете | ESO/B. Tafreshi, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Огонь в камине | Jeffrey Beach (Beachfront Productions), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | Светящиеся медузы | Luc De Cleir, [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | [Озеро в дымке](https://commons.wikimedia.org/wiki/File:Lago_di_Lases_-_Bruma_mattutina.webm) | Syrio, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
