@@ -332,6 +332,7 @@ private final class BarsView: Canvas {
             x += wide + 5
         }
         add("Все сцены", "Скачать другие или добавить своё видео") { o.toggleGallery() }
+        add("Фоновые звуки", "Дождь, прибой, огонь и тихая музыка (⌘6)") { [unowned self] in player.ui.calm.toggle() }
         if let own = s.scenes.firstIndex(of: s.ambient) {
             add("Убрать", "Убрать эту сцену из списка. Файл останется") { [unowned self] in
                 player.state.settings.scenes.remove(at: own)
@@ -343,7 +344,7 @@ private final class BarsView: Canvas {
             o.refresh()
         }
         if player.scenes.get(s.ambient)?.soundFile != nil {
-            slider(p, &x, y, "Звуки", s.nature, "Треск огня, дождь или прибой поверх музыки") { [unowned self] v in
+            slider(p, &x, y, "Звук сцены", s.nature, "Треск огня, дождь или прибой поверх музыки") { [unowned self] v in
                 player.state.settings.nature = v
                 o.play()
             }
@@ -396,7 +397,8 @@ final class GalleryView: Canvas {
         let l = p.look, scenes = player.scenes, quality = player.state.settings.quality, w = bounds.width
         var y: CGFloat = 2
         if heading {
-            p.text("Приглушите свет и включите спокойную музыку", P(0, 12), p.bold(17), l.text, max: w)
+            let sounds = pill(p, right: P(w - 2, 14), nil, player.calming ? "Фоновые звуки играют" : "Фоновые звуки", "Дождь, прибой, огонь и тихая музыка (⌘6)", lit: true, height: 24) { [unowned self] in player.ui.calm.toggle() }
+            p.text("Приглушите свет и включите спокойную музыку", P(0, 12), p.bold(17), l.text, max: sounds.minX - 12)
             p.text("Выберите сцену. Она скачается один раз и будет идти по кругу, в окне или на весь экран.", P(0, 34), p.regular(12), l.dim, max: w)
             y = 54
         }

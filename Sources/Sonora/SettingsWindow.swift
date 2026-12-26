@@ -336,7 +336,8 @@ final class SettingsWindow: SideWindow {
             gallery?.needsDisplay = true
         }])
         p.row("Темнее", [Slide.make(s.dim, 0...0.8, name: "Темнее") { [unowned self] x in change { $0.dim = x } }])
-        p.row("Звуки природы", [Slide.make(s.nature, 0...1, name: "Звуки природы") { [unowned self] x in
+        p.row("Фоновые звуки", [Push.make("Настроить…") { [unowned self] in player.ui.calm.show() }])
+        p.row("Звук сцены", [Slide.make(s.nature, 0...1, name: "Звук сцены") { [unowned self] x in
             change { $0.nature = x }
             v.play()
         }])

@@ -175,6 +175,8 @@ struct State: Codable, Equatable {
     var meta: [String: Meta] = [:]
     var settings = Settings()
     var equalizer = Equalizer()
+    /// Фоновые звуки. Включены ли они, не запоминается: при запуске плеер молчит.
+    var calm = CalmMix()
     /// Показывать, сколько осталось.
     var remaining = false
     var onTop = false
@@ -295,6 +297,7 @@ struct State: Codable, Equatable {
         }
         if mainPlace?.count != 2 { mainPlace = nil }
         settings.repair()
+        calm.repair()
     }
 }
 

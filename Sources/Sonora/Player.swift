@@ -899,6 +899,7 @@ final class Player {
         if let sleep, sleep <= Date() {
             self.sleep = nil
             if playing { toggle() }
+            set(calm: false)
             message = "Таймер сна: пауза"
         }
         // сообщения не висят вечно; ошибка остаётся, пока ничего не играет
@@ -922,6 +923,7 @@ final class Player {
         } else if sleepAfterTrack {
             sleepAfterTrack = false
             stop()
+            set(calm: false)
             message = "Таймер сна: пауза"
         } else if !state.settings.autoNext && state.repeat != .one {
             stop()
@@ -1063,6 +1065,15 @@ final class Player {
         save()
     }
 
+    var calming: Bool { engine.calming }
+    func set(calm on: Bool) {
+        if !on && !calming { return }
+        engine.calm(on ? state.calm : nil)
+        ui.calm.refresh()
+        ui.visual.refresh()
+        save()
+    }
+
     func set(spectrum s: Spectrum) {
         state.settings.spectrum = s
         message = s == .off ? "Спектр убран. Вернуть: кнопка «…», «Показать спектр»" : ""
@@ -1102,6 +1113,7 @@ final class Player {
         let left = sleep.map { ", осталось \(clock($0.timeIntervalSinceNow))" } ?? ""
         out += [
             group("Таймер сна\(left)", timer),
+            Item("Фоновые звуки…", on: calming) { [self] in ui.calm.show() },
             Item("Одинаковая громкость", on: state.leveling, hint: "Тихие треки станут громче, громкие тише") { [self] in state.leveling.toggle(); applyLeveling(); save() },
             Item("Поверх других окон", on: state.onTop) { [self] in togglePin() },
             .separator(),

@@ -1,4 +1,5 @@
 import AVFoundation
+import CSonora
 import CoreAudio
 
 /// Звук: микширование, эквалайзер, скорость, устройство. И текущая дека.
@@ -93,6 +94,9 @@ final class Engine {
     private var idle: Timer?
     private var natureNode: AVAudioPlayerNode?
     private var naturePath: String?
+    private let calm = CalmSource()
+    private var calmNode: AVAudioSourceNode?
+    private(set) var calming = false
     private var watcher: NSObjectProtocol?
     var trouble: ((String) -> Void)?
 
@@ -127,7 +131,7 @@ final class Engine {
         watcher = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: audio, queue: .main) { [weak self] _ in
             // наушники вынули или подключили
             guard let self else { return }
-            if core.playing || natureNode?.isPlaying == true { run() }
+            if core.playing || calming || natureNode?.isPlaying == true { run() }
         }
     }
 
@@ -225,7 +229,7 @@ final class Engine {
     private func rest() {
         idle?.invalidate()
         idle = Timer.scheduledTimer(withTimeInterval: 3, repeats: false) { [weak self] _ in
-            guard let self, !core.playing, natureNode == nil else { return }
+            guard let self, !core.playing, !calming, natureNode == nil else { return }
             audio.pause()
             fallback?.cancel()
             fallback = nil
@@ -330,6 +334,36 @@ final class Engine {
             core.lock { core.speed = newValue }
             measure()
         }
+    }
+
+    // MARK: фоновые звуки
+
+    /// `nil` плавно выключает: звук затихает раньше, чем отпустится звуковая карта.
+    func calm(_ mix: CalmMix?) {
+        calm.set(mix)
+        calming = mix != nil
+        guard calming else {
+            if !core.playing { rest() }
+            return
+        }
+        if calmNode == nil {
+            let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2)!, source = calm
+            let mixed = UnsafeMutablePointer<Float>.allocate(capacity: 2 * 8192) // живёт столько же, сколько программа
+            mixed.initialize(repeating: 0, count: 2 * 8192)
+            let node = AVAudioSourceNode(format: format) { _, _, frames, list in
+                let list = UnsafeMutableAudioBufferListPointer(list), n = min(Int(frames), 8192)
+                calm_render(source.calm, mixed, Int32(n))
+                for c in 0..<min(list.count, 2) {
+                    guard let out = list[c].mData?.assumingMemoryBound(to: Float.self) else { continue }
+                    for i in 0..<n { out[i] = mixed[2 * i + c] }
+                }
+                return noErr
+            }
+            audio.attach(node)
+            audio.connect(node, to: audio.mainMixerNode, format: format)
+            calmNode = node
+        }
+        run()
     }
 
     // MARK: звуки природы

@@ -3,6 +3,7 @@
 #include <CoreVideo/CoreVideo.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include "calm.h"
 
 typedef struct SNFile SNFile;
 typedef struct AVPacket SNPacket;

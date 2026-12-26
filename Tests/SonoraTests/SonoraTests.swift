@@ -1,4 +1,5 @@
 import AppKit
+import CSonora
 import Testing
 @testable import Sonora
 
@@ -176,6 +177,38 @@ private let home: URL = {
 }
 
 @Suite struct Saved {
+    @Test func calmMix() throws {
+        #expect(calmNames.count == Int(CALM_COUNT) && calmSets.allSatisfy { $0.volumes.count == calmNames.count })
+        #expect(calmSets.allSatisfy { s in calmBeats.contains { $0.hz == s.beat } } && calmTones.contains(CalmMix().tone))
+        // чужие числа в файле ничего не ломают
+        let s = try #require(State.read(Data(#"{"calm":{"volumes":[5,1],"volume":-3,"beat":900,"tone":1}}"#.utf8)))
+        #expect(s.calm.volumes == calmSets[0].volumes && s.calm.volume == 0 && s.calm.beat == 40 && s.calm.tone == 60)
+        var mine = State()
+        mine.calm.volumes[3] = 0.25
+        #expect(State.read(try mine.json())?.calm == mine.calm)
+    }
+    @Test func calmSounds() {
+        let source = CalmSource()
+        var x = [Float](repeating: 0, count: 2 * 48000)
+        var mix = CalmMix()
+        func loud(_ seconds: Int) -> Float {
+            for _ in 0..<seconds { calm_render(source.calm, &x, 48000) }
+            #expect(x.allSatisfy { $0.isFinite && abs($0) <= 1 })
+            return x.map(abs).max()!
+        }
+        #expect(loud(1) < 1e-6)
+        for i in calmNames.indices {
+            mix.volumes = calmNames.indices.map { $0 == i ? 1 : 0 }
+            source.set(mix)
+            #expect(loud(6) > 0.01, "\(calmNames[i])")
+        }
+        mix.volumes = calmNames.map { _ in 1 }
+        mix.volume = 1
+        source.set(mix)
+        #expect(loud(4) > 0.1)
+        source.set(nil)
+        #expect(loud(6) < 0.0005)
+    }
     @Test func clickNeverHidesSpectrum() {
         var s = Spectrum.blocks
         for _ in 0..<7 { s = s.next; #expect(s != .off) }

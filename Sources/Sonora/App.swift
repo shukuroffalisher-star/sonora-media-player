@@ -132,6 +132,7 @@ final class App: NSObject, NSApplicationDelegate {
                 Item("Видео", "3") { [unowned self] in ui.video.toggle() },
                 Item("Визуализация", "4") { [unowned self] in ui.visual.toggle(ambient: false) },
                 Item("Ambient mode", "5") { [unowned self] in ui.visual.toggle(ambient: true) },
+                Item("Фоновые звуки", "6") { [unowned self] in ui.calm.toggle() },
                 line(),
                 Item("Крупнее", "+") { [unowned self] in ui.step(zoom: true) },
                 bigger,
