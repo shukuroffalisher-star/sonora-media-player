@@ -61,7 +61,6 @@ rm -rf "$OUT"
 mkdir -p "$OUT/lib"
 cp "$WORK/ready/lib/"*.a "$WORK/libs/lib/libdav1d.a" "$OUT/lib/"
 cp -R "$WORK/ready/include" "$OUT/include"
-"$HOST-strip" -g "$OUT/lib/"*.a
 {
     echo "Sonora использует FFmpeg 9.1 (LGPL 2.1 или новее), dav1d 1.5.5 (BSD 2-Clause), zlib и WebView2 Loader (BSD 3-Clause)."
     echo "Исходный код: https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz"

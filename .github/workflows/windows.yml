@@ -10,6 +10,7 @@ jobs:
   ffmpeg:
     runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
         arch: [x86_64, i686]
     steps:
