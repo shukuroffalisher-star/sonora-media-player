@@ -16,6 +16,7 @@ Write-Host (Get-CimInstance Win32_OperatingSystem).Caption
 Start-Process $Setup '/S' -Wait
 $exe = "$env:LOCALAPPDATA\Programs\Sonora\sonora.exe"
 if (-not (Test-Path $exe)) { Bad 'не установилось'; exit 1 }
+D dismiss 'System Properties' dismiss 'Get Started'
 Start-Process $exe
 D wait 2000 size shot "$Out\01-empty.png"
 Start-Process $exe "`"$Media\тема.m4a`""
@@ -26,17 +27,17 @@ D click 330 300 wait 9000 shot "$Out\03-scene.png"
 Write-Host "Сцена: $(Stats)"
 if (-not (Get-ChildItem "$env:SONORA_HOME\Ambient\*.mp4" -ErrorAction SilentlyContinue)) { Bad 'сцена не скачалась' }
 D key 0x34 ctrl wait 1200 shot "$Out\04-visual1.png"
-foreach ($i in 2..6) { D stage-click 200 100 wait 700 shot "$Out\04-visual$i.png" }
+foreach ($i in 2..6) { D stage-click 200 100 wait 1900 shot "$Out\04-visual$i.png" }
 $s = State
 if ($s.settings.visual -ne 5) { Bad "картинка $($s.settings.visual)" }
 D key 0x34 ctrl key 0xBC ctrl wait 400
 # виды и темы
-D click 274 219 wait 700 shot "$Out\05-future.png"
-D click 230 311 wait 700 shot "$Out\06-future-light.png"
+D click 274 219 wait 1900 shot "$Out\05-future.png"
+D click 230 311 wait 1900 shot "$Out\06-future-light.png"
 if ((State).settings.kind -ne 1) { Bad "вид $((State).settings.kind)" }
-D click 200 281 wait 700 shot "$Out\07-minimal-light.png"
-D click 150 195 wait 700 shot "$Out\08-minimal-dark.png"
-D click 150 139 wait 700 shot "$Out\09-back.png"
+D click 200 281 wait 1900 shot "$Out\07-minimal-light.png"
+D click 150 195 wait 1900 shot "$Out\08-minimal-dark.png"
+D click 150 139 wait 1900 shot "$Out\09-back.png"
 $s = State
 if ($s.settings.kind -ne 0 -or $s.settings.mode -ne 0) { Bad "вид $($s.settings.kind), тема $($s.settings.mode)" }
 D key 0x31 ctrl
@@ -49,9 +50,9 @@ D stage-key 0x1B wait 500 stage-size stage-right 200 100 wait 500 shot "$Out\12-
 D click 25 154 wait 400 shot "$Out\13-more.png" key 0x1B wait 200
 if ((State).playlist.Count -ne 2) { Bad "в списке $((State).playlist.Count)" }
 # удалить и вернуть
-D click 150 246 key 0x2E wait 700
+D click 150 246 key 0x2E wait 2200
 if ((State).playlist.Count -ne 1) { Bad 'не удалилось' }
-D key 0x5A ctrl wait 700
+D key 0x5A ctrl wait 2200
 if ((State).playlist.Count -ne 2) { Bad 'не вернулось' }
 Alive 'виды'
 # случайные нажатия, без верхней строки с крестиком
@@ -68,6 +69,25 @@ $p = Get-Process sonora -ErrorAction SilentlyContinue
 if ($p) { Write-Host "Память $([int]($p.PrivateMemorySize64/1MB)) МБ" }
 D key 0x1B close wait 2000
 if (Get-Process sonora -ErrorAction SilentlyContinue) { Bad 'не закрылась' ; Stop-Process -Name sonora }
+# 32-битная программа отдельно: установщик здесь ставит 64-битную
+$x86 = Join-Path (Split-Path (Split-Path $Drive)) 'win-i686\sonora.exe'
+$env:SONORA_HOME = "$Out\home32"
+Start-Process $x86 "`"$Media\hevc.mkv`""
+D wait 3500 shot "$Out\18-x86.png"
+Write-Host "32 бита: $(Stats)"
+Alive '32 бита'
+D close wait 2000
+if (Get-Process sonora -ErrorAction SilentlyContinue) { Bad '32 бита: не закрылась' ; Stop-Process -Name sonora }
+$env:SONORA_HOME = "$Out\home"
+# для сравнения: та же страница YouTube в обычном Edge
+$page = "$Out\page"; New-Item -ItemType Directory -Force $page | Out-Null
+'<meta name=referrer content=strict-origin-when-cross-origin><body style="margin:0"><iframe width=800 height=450 allow=autoplay src="https://www.youtube.com/embed/aqz-KE-bpKQ?autoplay=1&mute=1"></iframe>' | Set-Content "$page\yt.html"
+$web = Start-Process python -ArgumentList '-m', 'http.server', '8098', '--bind', '127.0.0.1', '--directory', "`"$page`"" -PassThru -WindowStyle Hidden
+Start-Sleep 1
+$edge = Start-Process 'msedge' "--headless=new --user-data-dir=`"$Out\edge`" --window-size=820,560 --timeout=12000 --virtual-time-budget=12000 --screenshot=`"$Out\19-edge.png`" http://127.0.0.1:8098/yt.html" -PassThru
+$edge.WaitForExit(30000) | Out-Null
+Stop-Process $web.Id -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force "$Out\edge" -ErrorAction SilentlyContinue
 # сайты, если есть WebView2
 foreach ($u in 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'https://www.youtube.com/watch?v=jNQXAC9IVRw', 'https://vimeo.com/76979871') {
   Remove-Item "$env:SONORA_HOME\*.json", "$env:SONORA_HOME\stats.txt" -ErrorAction SilentlyContinue

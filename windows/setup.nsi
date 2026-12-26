@@ -85,7 +85,16 @@ FunctionEnd
 Section
   !insertmacro CloseSonora
   SetOutPath "$INSTDIR"
+  StrCpy $2 0
   ${If} ${RunningX64}
+    StrCpy $2 1
+    ; Windows 10 на ARM понимает только 32-битные программы
+    ${If} ${IsNativeARM64}
+    ${AndIfNot} ${AtLeastBuild} 22000
+      StrCpy $2 0
+    ${EndIf}
+  ${EndIf}
+  ${If} $2 = 1
     File "..\build\win-x86_64\sonora.exe"
     File "..\build\win-x86_64\WebView2Loader.dll"
   ${Else}

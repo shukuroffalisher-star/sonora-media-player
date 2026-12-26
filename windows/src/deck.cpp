@@ -559,7 +559,11 @@ void Deck::view() {
             if (std::isnan(t)) t = std::isnan(last) ? target.load() : last + step;
             double d = v->duration > 0 ? v->duration * av_q2d(c->pkt_timebase) : step;
             last = t;
-            if (!live && t + d <= target) { av_frame_unref(v); continue; }
+            if (!live && t + d <= target) { // до места перемотки спешим: ненужные кадры не считаем
+                c->skip_frame = t < target - 0.3 ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
+                av_frame_unref(v);
+                continue;
+            }
             // не успеваем: опоздавшие кадры не готовим, но картинка не замирает
             double clock = out_.clock();
             bool late = !paused && !std::isnan(clock) && t + d < clock - 0.03 && now() - given < 0.2;

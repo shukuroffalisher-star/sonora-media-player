@@ -498,7 +498,7 @@ string embedPage(const Embed &e, double volume, double resume) {
              "load('https://player.vimeo.com/api/player.js',function(){var P=new Vimeo.Player(document.querySelector('iframe'));"
              "A={play:function(){P.play()},pause:function(){P.pause()},seek:function(t){P.setCurrentTime(t)},volume:function(v){P.setVolume(v)},speed:function(v){P.setPlaybackRate(v)}};"
              "P.on('play',function(){S.p=true;S.e=false});P.on('pause',function(){S.p=false});P.on('ended',function(){S.p=false;S.e=true});"
-             "P.on('timeupdate',function(o){S.t=o.seconds;S.d=o.duration});P.on('error',function(){S.x=1});"
+             "P.on('timeupdate',function(o){S.t=o.seconds;S.d=o.duration});P.on('error',function(){if(!S.d)S.x=1});"
              "P.ready().then(function(){P.setVolume(V);P.getVideoTitle().then(function(n){S.n=n});P.getDuration().then(function(d){S.d=d})},function(){S.x=1})});";
     } else if (e.kind == Embed::Twitch) {
         js = "load('https://player.twitch.tv/js/embed/v1.js',function(){"

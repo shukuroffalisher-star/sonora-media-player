@@ -23,10 +23,13 @@ void Stage::create() {
     GetMonitorInfoW(MonitorFromWindow(mainWindow.h, MONITOR_DEFAULTTONEAREST), &m);
     int w = (m.rcWork.right - m.rcWork.left) / 2, k = w * 9 / 16 + 40;
     int x = r.right + w < m.rcWork.right ? r.right + 8 : std::max((int)m.rcWork.left, (int)r.left - w - 8);
-    CreateWindowExW(0, c.lpszClassName, L"Sonora", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, x, std::max(r.top, m.rcWork.top), w, k, nullptr, nullptr, c.hInstance, nullptr);
+    CreateWindowExW(0, c.lpszClassName, L"Sonora Media Player", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, x, std::max(r.top, m.rcWork.top), w, k, nullptr, nullptr, c.hInstance, nullptr);
     int dark = 1;
     if (DwmSetWindowAttribute(h, 20, &dark, sizeof dark) != S_OK) DwmSetWindowAttribute(h, 19, &dark, sizeof dark);
     DragAcceptFiles(h, TRUE);
+    wchar_t t[500];
+    GetWindowTextW(mainWindow.h, t, 500);
+    SetWindowTextW(h, t);
 }
 void Stage::show(Mode x) {
     create();
@@ -212,13 +215,13 @@ void Stage::visual(Box r) {
         for (int k = 0; k < 4; k++) {
             Color q = k % 2 ? l.second : l.accent.mix(Color(0x35ffa0), k * 0.25f);
             vector<Pt> v;
-            int n = 60;
+            int n = 160;
             for (int i = 0; i <= n; i++) {
-                float x = (float)i / n;
+                float x = roundf(W * scale * i / n) / (W * scale); // по целым точкам экрана, без швов
                 v.push_back({W * x, H * (0.28f + k * 0.13f) + sinf(x * 5 + t * (0.25f + k * 0.07f) + k) * H * 0.07f - band(fabsf(x * 2 - 1)) * H * 0.2f});
             }
             float high = H * 0.34f;
-            for (int i = 0; i < n; i++) p.gradient({v[i].x, v[i].y, v[i + 1].x + 0.7f, v[i].y + high}, q.fade(0.16f + e * 0.4f), q.fade(0), false);
+            for (int i = 0; i < n; i++) p.gradient({v[i].x, (v[i].y + v[i + 1].y) / 2, v[i + 1].x, v[i].y + high}, q.fade(0.16f + e * 0.4f), q.fade(0), false);
             p.line(v, 1.6f, q.fade(0.5f + e * 0.5f));
         }
         for (int k = 0; k < 6; k++) {

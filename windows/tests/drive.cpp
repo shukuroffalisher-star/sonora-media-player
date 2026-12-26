@@ -31,6 +31,7 @@ int wmain(int n, wchar_t **a) {
             i++;
             continue;
         }
+ if (c == L"dismiss") { HWND q = FindWindowW(nullptr, a[i++]); if (q) PostMessageW(q, WM_CLOSE, 0, 0); continue; }
         HWND h = target(st ? L"SonoraStage" : L"SonoraMain");
         if (!h) { printf("нет окна для %s\n", utf8(c).c_str()); return 2; }
         if (st) c = c.substr(6);
