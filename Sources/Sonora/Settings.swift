@@ -6,9 +6,9 @@ enum Kind: String, Codable, CaseIterable {
 
     var name: String {
         switch self {
-        case .classic: "Классический"
-        case .future: "Футуристический"
-        case .minimal: "Минималистический"
+        case .classic: L("Классический")
+        case .future: L("Футуристический")
+        case .minimal: L("Минималистический")
         }
     }
 
@@ -28,10 +28,10 @@ enum Spectrum: String, Codable, CaseIterable {
 
     var name: String {
         switch self {
-        case .blocks: "Кубики"
-        case .columns: "Столбики"
-        case .line: "Линия"
-        case .off: "Выключен"
+        case .blocks: L("Кубики")
+        case .columns: L("Столбики")
+        case .line: L("Линия")
+        case .off: L("Выключен")
         }
     }
 
@@ -64,6 +64,8 @@ let zooms: [Double] = [0.8, 0.9, 1.0, 1.15, 1.3, 1.5, 1.75, 2.0]
 let speeds: [Double] = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3]
 
 struct Settings: Codable, Equatable {
+    /// Язык приложения; пустая строка значит как в macOS.
+    var language = ""
     var kind = Kind.classic
     var zoom = 1.0
     /// Свой цвет вместо цвета вида.
@@ -124,6 +126,13 @@ struct Settings: Codable, Equatable {
     /// Сцена Ambient mode: её имя или путь к своему видео.
     var ambient = ""
     var scenes: [String] = []
+    /// Свои фотографии: файлы и папки.
+    var photos: [String] = []
+    /// Сколько секунд виден один снимок в фоторежиме.
+    var photoPace = 20.0
+    /// Приветствие при входе в Ambient mode: надпись и голос.
+    var greeting = true
+    var greetingVoice = true
     /// Высота кадра Ambient mode; 0 значит по мощности процессора.
     var quality = 0
     /// Громкость звуков природы.
@@ -157,6 +166,7 @@ struct Settings: Codable, Equatable {
         hold(&subtitleMargin, 0, 300)
         hold(&subtitleSize, 0.3, 4)
         hold(&nature, 0, 1)
+        hold(&photoPace, 5, 3600)
         hold(&dim, 0, 0.8)
         hold(&width, 0, 4000)
         timeout = min(max(timeout, 2), 300)
@@ -185,7 +195,7 @@ struct Key: Equatable {
             ("F9", 101), ("F10", 109), ("F11", 103), ("F12", 111),
         ]
         let signs: [(String, UInt16, String)] = [
-            ("Space", 49, "пробел"), ("Left", 123, "←"), ("Right", 124, "→"), ("Up", 126, "↑"), ("Down", 125, "↓"),
+            ("Space", 49, L("пробел")), ("Left", 123, "←"), ("Right", 124, "→"), ("Up", 126, "↑"), ("Down", 125, "↓"),
             ("OpenBracket", 33, "["), ("CloseBracket", 30, "]"), ("Minus", 27, "-"), ("Equals", 24, "="),
             ("Backslash", 42, "\\"), ("Semicolon", 41, ";"), ("Quote", 39, "'"), ("Comma", 43, ","), ("Period", 47, "."),
             ("Slash", 44, "/"), ("Backtick", 50, "`"), ("Home", 115, "Home"), ("End", 119, "End"),
@@ -203,20 +213,20 @@ enum Action: String, CaseIterable {
 
     var usual: (name: String, key: String) {
         switch self {
-        case .toggle: ("Играть или пауза", "Space")
-        case .next: ("Следующий", "N")
-        case .previous: ("Предыдущий", "P")
-        case .forward: ("Вперёд", "Right")
-        case .back: ("Назад", "Left")
-        case .louder: ("Громче", "Up")
-        case .quieter: ("Тише", "Down")
-        case .mute: ("Выключить звук", "M")
-        case .faster: ("Быстрее", "CloseBracket")
-        case .slower: ("Медленнее", "OpenBracket")
-        case .full: ("Видео на весь экран", "F")
-        case .subtitles: ("Субтитры", "S")
-        case .visual: ("Визуализация", "V")
-        case .tips: ("Подсказки", "F1")
+        case .toggle: (L("Играть или пауза"), "Space")
+        case .next: (L("Следующий"), "N")
+        case .previous: (L("Предыдущий"), "P")
+        case .forward: (L("Вперёд"), "Right")
+        case .back: (L("Назад"), "Left")
+        case .louder: (L("Громче"), "Up")
+        case .quieter: (L("Тише"), "Down")
+        case .mute: (L("Выключить звук"), "M")
+        case .faster: (L("Быстрее"), "CloseBracket")
+        case .slower: (L("Медленнее"), "OpenBracket")
+        case .full: (L("Видео на весь экран"), "F")
+        case .subtitles: (L("Субтитры"), "S")
+        case .visual: (L("Визуализация"), "V")
+        case .tips: (L("Подсказки"), "F1")
         }
     }
 }

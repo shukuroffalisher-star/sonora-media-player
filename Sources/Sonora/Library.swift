@@ -184,6 +184,8 @@ struct State: Codable, Equatable {
     var leveling = false
     /// Подсказки при первом запуске уже показаны.
     var welcomed = false
+    /// Окно «Знакомство» уже показано.
+    var introduced = false
     var autoUpdate = true
     /// Когда последний раз искали новую версию, секунды.
     var checked = 0
@@ -308,6 +310,7 @@ func clock(_ seconds: Double) -> String {
 
 /// «1 трек», «3 трека», «5 треков».
 func tracks(_ n: Int) -> String {
+    if Words.language != "ru" { return L("Треков: \(n)") }
     let word = switch (n % 10, n % 100) {
     case (_, 11...14): "треков"
     case (1, _): "трек"

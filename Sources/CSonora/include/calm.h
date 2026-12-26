@@ -6,7 +6,13 @@
 extern "C" {
 #endif
 
-enum { CALM_RAIN, CALM_SEA, CALM_WIND, CALM_FIRE, CALM_NOISE, CALM_MUSIC, CALM_BOWL, CALM_BEAT, CALM_COUNT };
+enum {
+    CALM_RAIN, CALM_SEA, CALM_WIND, CALM_FIRE, CALM_NOISE, CALM_MUSIC, CALM_BOWL, CALM_BEAT,
+    CALM_THUNDER, CALM_STREAM, CALM_LEAVES, CALM_CRICKETS, CALM_CAVE,
+    CALM_SPACE, CALM_SHIP, CALM_SOLAR, CALM_STARDUST, CALM_PULSAR, CALM_SIGNALS,
+    CALM_CHOIR, CALM_CHIMES, CALM_WHITE, CALM_FAN, CALM_PLANE, CALM_TRAIN,
+    CALM_COUNT
+};
 typedef struct Calm Calm;
 
 Calm *calm_new(unsigned seed); // NULL, если нет памяти
@@ -18,6 +24,9 @@ void calm_master(Calm *c, float volume);
 void calm_beat(Calm *c, float hz);
 /// Тон музыки, чаши и ритма, Гц.
 void calm_tone(Calm *c, float hz);
+/// Всё от 0 до 1, посередине обычное звучание. Яркость: глуше или звонче. Простор: сколько эха.
+/// Темп: как часто что-то происходит. Дыхание: насколько громкость звуков сама плавает.
+void calm_shape(Calm *c, float bright, float space, float pace, float drift);
 /// Стерео 48 кГц вперемежку. Только из одного потока.
 void calm_render(Calm *c, float *out, int frames);
 

@@ -112,7 +112,7 @@ final class Deck: @unchecked Sendable {
             audio = sn_select(media.raw, SN_AUDIO, Int32(min(sound, media.sounds.count - 1))) >= 0
         }
         if media.shape != nil { video = sn_select(media.raw, SN_VIDEO, Int32(media.videoTrack)) >= 0 }
-        if !audio && !video { throw Trouble(text: "этот формат не поддерживается") }
+        if !audio && !video { throw Trouble(text: L("этот формат не поддерживается")) }
         (hasAudio, hasVideo) = (audio, video)
         audioEnd = !audio
         videoEnd = !video

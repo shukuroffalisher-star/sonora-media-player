@@ -1,7 +1,10 @@
 import AppKit
 import CryptoKit
 
-/// Сцены Ambient mode. Видео не лежат в приложении: человек выбирает сцену,
+/// Полки с видео: порядок и названия.
+let shelves: [(id: String, name: String)] = [("art", L("Уютные вечера")), ("space", L("Космос")), ("earth", L("Земля с орбиты")), ("sky", L("Ночное небо")), ("nature", L("Природа"))]
+
+/// Сцены Ambient mode: видео по кругу и фотоальбомы. Они не лежат в приложении: человек выбирает сцену,
 /// и она скачивается со страницы проекта на GitHub.
 struct Scene: Codable, Equatable {
     struct File: Codable, Equatable {
@@ -10,6 +13,8 @@ struct Scene: Codable, Equatable {
         var height: Int?
         var size: Int
         var sha256: String
+        /// Название снимка, автор и лицензия.
+        var by: String?
     }
     var id: String
     var title: String
@@ -18,11 +23,21 @@ struct Scene: Codable, Equatable {
     var videos: [File]
     var sound: File?
     var preview: File?
+    /// Полка в списке видео.
+    var group: String?
+    /// Снимки фотоальбома; видео у него нет.
+    var photos: [File]?
+    /// Названия на других языках.
+    var names: [String: String]?
+
+    var album: Bool { photos?.isEmpty == false }
+    func name(_ language: String = Words.language) -> String { language == "ru" ? title : names?[language] ?? Words.table[title] ?? names?["en"] ?? title }
 
     static var folder: URL { State.folder.appendingPathComponent("Ambient") }
     private static func here(_ f: File) -> String? {
+        // другой размер значит, что сцену с тех пор переделали
         let p = folder.appendingPathComponent(f.name).path
-        return exists(p) ? p : nil
+        return (try? FileManager.default.attributesOfItem(atPath: p))?[.size] as? Int == f.size ? p : nil
     }
 
     /// Самое маленькое видео, которого хватает, иначе самое большое.
@@ -30,7 +45,12 @@ struct Scene: Codable, Equatable {
         videos.filter { ($0.height ?? 0) >= height }.min { $0.height ?? 0 < $1.height ?? 0 } ?? videos.max { $0.height ?? 0 < $1.height ?? 0 }
     }
     /// Скачанное видео, лучшее из тех, что есть на диске.
-    var file: String? { videos.sorted { $0.height ?? 0 > $1.height ?? 0 }.lazy.compactMap(Self.here).first }
+    var file: String? { album ? photoFiles.first : videos.sorted { $0.height ?? 0 > $1.height ?? 0 }.lazy.compactMap(Self.here).first }
+    /// Все снимки альбома или ничего, если скачались не все.
+    var photoFiles: [String] {
+        let all = (photos ?? []).map(Self.here)
+        return all.contains(nil) ? [] : all.compactMap { $0 }
+    }
     var soundFile: String? { sound.flatMap(Self.here) }
     var previewFile: String? { preview.flatMap(Self.here) }
     /// Что скачать для этого качества; `nil`, когда всё уже есть.
@@ -39,15 +59,21 @@ struct Scene: Codable, Equatable {
         return f.flatMap { Self.here($0) == nil ? $0 : nil }
     }
 
+    /// Всё, что ещё надо скачать, и сколько это байт.
+    func missing(_ quality: Int) -> [File] {
+        let main = album ? (photos ?? []).filter { Self.here($0) == nil } : wanted(quality).map { [$0] } ?? []
+        return main.isEmpty ? [] : (sound.map { Self.here($0) == nil ? [$0] : [] } ?? []) + main
+    }
+
     /// Имя пришло из интернета, поэтому только простые буквы: никаких путей.
     static func safe(_ name: String) -> Bool {
         !name.isEmpty && !name.hasPrefix(".") && name.unicodeScalars.allSatisfy { $0.isASCII && ($0.properties.isAlphabetic || $0.properties.numericType != nil || "-_.".unicodeScalars.contains($0)) }
     }
     /// Убранные сцены: в списке из интернета они могут ещё быть.
-    static let retired = ["river"]
+    static let retired = ["river", "fireplace", "blackhole", "aurora", "snow", "fireflies", "candle"]
     static func parse(_ data: Data) -> [Scene]? {
         guard let list = try? JSONDecoder().decode([Scene].self, from: data) else { return nil }
-        return list.filter { s in !retired.contains(s.id) && !s.videos.isEmpty && (s.videos + [s.sound, s.preview].compactMap { $0 }).allSatisfy { safe($0.name) } }
+        return list.filter { s in !retired.contains(s.id) && (!s.videos.isEmpty || s.album) && (s.videos + (s.photos ?? []) + [s.sound, s.preview].compactMap { $0 }).allSatisfy { safe($0.name) } }
     }
 }
 
@@ -71,7 +97,12 @@ final class Scenes {
     }
 
     // для проверки сцен до публикации
-    private var base: String { ProcessInfo.processInfo.environment["SONORA_SCENES"] ?? Updater.home + "/releases/download/ambient" }
+    private lazy var base: String = {
+        if let own = ProcessInfo.processInfo.environment["SONORA_SCENES"] { return own }
+        let near = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("Ambient Scenes")
+        if exists(near.appendingPathComponent("scenes.json").path) { return near.absoluteString.trimmingCharacters(in: ["/"]) }
+        return Updater.home + "/releases/download/ambient"
+    }()
 
     func get(_ id: String) -> Scene? { list.first { $0.id == id } }
 
@@ -94,7 +125,7 @@ final class Scenes {
                     loadPreviews(fresh)
                 } else {
                     // без интернета скачанные сцены всё равно работают
-                    error = list.isEmpty ? "список сцен не загрузился, проверьте интернет" : nil
+                    error = list.isEmpty ? L("список сцен не загрузился, проверьте интернет") : nil
                 }
                 changed?()
             }
@@ -118,35 +149,41 @@ final class Scenes {
         }
     }
 
-    /// Скачивает сцену вместе с её звуком.
+    /// Скачивает сцену или альбом вместе со звуком, файл за файлом.
     func download(_ id: String, _ quality: Int) {
-        guard loading == nil, let s = get(id), let video = s.wanted(quality) else { return }
+        guard loading == nil, let s = get(id) else { return }
+        let files = s.missing(quality)
+        if files.isEmpty { return }
         error = nil
         loading = (id, 0)
         changed?()
-        let get = { [self] in
-            guard let url = URL(string: base + "/" + video.name) else { return }
-            fetch = Fetch.start(url, to: Scene.folder.appendingPathComponent(video.name), size: video.size, sha256: video.sha256, progress: { [weak self] part in
-                guard let self, self.loading?.id == id else { return }
-                self.loading?.part = part
-                self.changed?()
-            }) { [weak self] trouble in
-                guard let self else { return }
-                (self.loading, self.fetch) = (nil, nil)
-                if let trouble { self.error = trouble.isEmpty ? nil : trouble } else {
-                    // то же видео в другом качестве больше не нужно
-                    for other in s.videos where other.name != video.name { try? FileManager.default.removeItem(at: Scene.folder.appendingPathComponent(other.name)) }
-                    self.ready?(id)
-                }
-                self.changed?()
-            }
+        next(s, files, 0, Double(max(files.reduce(0) { $0 + $1.size }, 1)))
+    }
+    private func next(_ s: Scene, _ files: [Scene.File], _ got: Double, _ all: Double) {
+        guard let f = files.first else {
+            (loading, fetch) = (nil, nil)
+            ready?(s.id)
+            changed?()
+            return
         }
-        // звук маленький и необязательный, поэтому он первым и без ошибок
-        if let f = s.sound, s.soundFile == nil, let url = URL(string: base + "/" + f.name) {
-            fetch = Fetch.start(url, to: Scene.folder.appendingPathComponent(f.name), size: f.size, sha256: f.sha256, progress: { _ in }) { [weak self] trouble in
-                if trouble == "" { self?.loading = nil; self?.changed?() } else { get() }
+        guard let url = URL(string: base + "/" + f.name) else { return loading = nil }
+        fetch = Fetch.start(url, to: Scene.folder.appendingPathComponent(f.name), size: f.size, sha256: f.sha256, progress: { [weak self] part in
+            guard let self, self.loading?.id == s.id else { return }
+            self.loading?.part = (got + part * Double(f.size)) / all
+            self.changed?()
+        }) { [weak self] trouble in
+            guard let self else { return }
+            // звук необязательный, без него сцена тоже хороша
+            if let trouble, trouble.isEmpty || f.name != s.sound?.name {
+                (self.loading, self.fetch) = (nil, nil)
+                self.error = trouble.isEmpty ? nil : trouble
+                self.changed?()
+                return
             }
-        } else { get() }
+            // то же видео в другом качестве больше не нужно
+            if s.videos.contains(f) { for other in s.videos where other.name != f.name { try? FileManager.default.removeItem(at: Scene.folder.appendingPathComponent(other.name)) } }
+            self.next(s, Array(files.dropFirst()), got + Double(f.size), all)
+        }
     }
 
     func cancel() { fetch?.cancel() }
@@ -154,7 +191,7 @@ final class Scenes {
     /// Удаляет скачанные файлы сцены. Её можно скачать снова.
     func remove(_ id: String) {
         guard let s = get(id) else { return }
-        for f in s.videos + [s.sound].compactMap({ $0 }) { try? FileManager.default.removeItem(at: Scene.folder.appendingPathComponent(f.name)) }
+        for f in s.videos + (s.photos ?? []) + [s.sound].compactMap({ $0 }) { try? FileManager.default.removeItem(at: Scene.folder.appendingPathComponent(f.name)) }
         changed?()
     }
 }
@@ -200,18 +237,18 @@ final class Fetch: NSObject, URLSessionDownloadDelegate {
         DispatchQueue.main.async { self.progress(part) }
     }
     func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didFinishDownloadingTo temp: URL) {
-        if let code = (t.response as? HTTPURLResponse)?.statusCode, code != 200 { return finish("файл не скачался, сервер ответил \(code)") }
-        guard Self.sum(temp) == sha256 else { return finish("файл повреждён, контрольная сумма не совпала") }
+        if let code = (t.response as? HTTPURLResponse)?.statusCode, code != 200 { return finish(L("файл не скачался, сервер ответил \(code)")) }
+        guard Self.sum(temp) == sha256 else { return finish(L("файл повреждён, контрольная сумма не совпала")) }
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? FileManager.default.removeItem(at: file)
             try FileManager.default.moveItem(at: temp, to: file)
             finish(nil)
-        } catch { finish("не удалось сохранить файл, проверьте место на диске") }
+        } catch { finish(L("не удалось сохранить файл, проверьте место на диске")) }
     }
     func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError e: Error?) {
         guard let e else { return }
-        finish((e as NSError).code == NSURLErrorCancelled ? "" : "файл не скачался, проверьте интернет")
+        finish((e as NSError).code == NSURLErrorCancelled ? "" : L("файл не скачался, проверьте интернет"))
     }
 
     static func sum(_ file: URL) -> String? {

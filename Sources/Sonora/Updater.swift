@@ -42,7 +42,7 @@ final class Updater {
     ]
 
     private func ask(_ sources: [String]) {
-        guard let first = sources.first, let url = URL(string: first) else { return status = .failed("нет связи с GitHub, попробуйте позже") }
+        guard let first = sources.first, let url = URL(string: first) else { return status = .failed(L("нет связи с GitHub, попробуйте позже")) }
         var ask = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         ask.setValue("Sonora", forHTTPHeaderField: "User-Agent")
         URLSession.shared.dataTask(with: ask) { data, answer, _ in
@@ -56,10 +56,10 @@ final class Updater {
 
     /// Что значит ответ сервера.
     static func verdict(_ data: Data?, _ code: Int, now version: String = version) -> Status {
-        guard let data else { return .failed("нет связи с GitHub, попробуйте позже") }
-        if code == 403 || code == 429 { return .failed("GitHub просит подождать, попробуйте через час") }
-        if code != 200 { return .failed("GitHub ответил ошибкой \(code), попробуйте позже") }
-        guard let r = parse(data) else { return .failed("ответ GitHub не похож на выпуск, попробуйте позже") }
+        guard let data else { return .failed(L("нет связи с GitHub, попробуйте позже")) }
+        if code == 403 || code == 429 { return .failed(L("GitHub просит подождать, попробуйте через час")) }
+        if code != 200 { return .failed(L("GitHub ответил ошибкой \(code), попробуйте позже")) }
+        guard let r = parse(data) else { return .failed(L("ответ GitHub не похож на выпуск, попробуйте позже")) }
         return newer(r.version, version) ? .available(r) : .latest
     }
 
@@ -71,7 +71,7 @@ final class Updater {
             folder = FileManager.default.temporaryDirectory.appendingPathComponent("sonora-update-\(getpid())")
             try? FileManager.default.removeItem(at: folder)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        } catch { return status = .failed((error as? Trouble)?.text ?? "не удалось подготовить папку") }
+        } catch { return status = .failed((error as? Trouble)?.text ?? L("не удалось подготовить папку")) }
         status = .loading(0)
         let dmg = folder.appendingPathComponent("Sonora.dmg")
         Fetch.start(r.url, to: dmg, size: r.size, sha256: r.sha256, progress: { [weak self] part in
@@ -89,7 +89,7 @@ final class Updater {
                 DispatchQueue.main.async {
                     switch result {
                     case .success: self?.status = .ready
-                    case .failure(let e): self?.status = .failed((e as? Trouble)?.text ?? "не удалось установить")
+                    case .failure(let e): self?.status = .failed((e as? Trouble)?.text ?? L("не удалось установить"))
                     }
                 }
             }
@@ -128,8 +128,8 @@ final class Updater {
     /// Приложение, из которого мы запущены.
     private static func application() throws -> URL {
         let app = Bundle.main.bundleURL
-        if app.pathExtension != "app" { throw Trouble(text: "обновлять можно только собранное приложение") }
-        if app.path.contains("/AppTranslocation/") || app.path.hasPrefix("/Volumes/") { throw Trouble(text: "сначала перетащите Sonora в папку «Программы»") }
+        if app.pathExtension != "app" { throw Trouble(text: L("обновлять можно только собранное приложение")) }
+        if app.path.contains("/AppTranslocation/") || app.path.hasPrefix("/Volumes/") { throw Trouble(text: L("сначала перетащите Sonora в папку «Программы»")) }
         return app
     }
 
@@ -153,14 +153,14 @@ final class Updater {
         let files = FileManager.default
         let mount = folder.appendingPathComponent("disk")
         try? files.createDirectory(at: mount, withIntermediateDirectories: true)
-        guard run("/usr/bin/hdiutil", ["attach", "-quiet", "-nobrowse", "-readonly", "-mountpoint", mount.path, dmg.path]) != nil else { throw Trouble(text: "образ обновления не открылся") }
+        guard run("/usr/bin/hdiutil", ["attach", "-quiet", "-nobrowse", "-readonly", "-mountpoint", mount.path, dmg.path]) != nil else { throw Trouble(text: L("образ обновления не открылся")) }
         defer { run("/usr/bin/hdiutil", ["detach", "-quiet", "-force", mount.path]) }
         let source = mount.appendingPathComponent(bundle)
-        guard check(source) else { throw Trouble(text: "в обновлении нет целого приложения Sonora") }
+        guard check(source) else { throw Trouble(text: L("в обновлении нет целого приложения Sonora")) }
         let least = NSDictionary(contentsOf: source.appendingPathComponent("Contents/Info.plist"))?["LSMinimumSystemVersion"] as? String ?? "0"
         let system = ProcessInfo.processInfo.operatingSystemVersion
-        if newer(least, "\(system.majorVersion).\(system.minorVersion)") { throw Trouble(text: "новой версии нужна macOS \(least) или новее") }
-        let denied = Trouble(text: "нет прав заменить приложение в этой папке")
+        if newer(least, "\(system.majorVersion).\(system.minorVersion)") { throw Trouble(text: L("новой версии нужна macOS \(least) или новее")) }
+        let denied = Trouble(text: L("нет прав заменить приложение в этой папке"))
         let fresh = app.appendingPathExtension("new"), old = app.appendingPathExtension("old")
         try? files.removeItem(at: fresh)
         try? files.removeItem(at: old)

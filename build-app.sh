@@ -15,6 +15,14 @@ done
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "assets/Sonora Theme.m4a" assets/Sonora.icns vendor/ffmpeg/Licenses.txt CHANGELOG.md "$APP/Contents/Resources/"
+cp -R Languages "$APP/Contents/Resources/Languages"
+LANGS="<string>ru</string>"
+for f in Languages/*.json; do
+    [ -f "$f" ] || continue
+    l=$(basename "$f" .json)
+    [ "$l" != zh ] || l=zh-Hans
+    LANGS="$LANGS<string>$l</string>"
+done
 cp "$(swift build -c release --show-bin-path)/Sonora" "$APP/Contents/MacOS/sonora"
 strip -S -x "$APP/Contents/MacOS/sonora"
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -28,7 +36,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleIconFile</key><string>Sonora</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleDevelopmentRegion</key><string>ru</string>
-  <key>CFBundleLocalizations</key><array><string>ru</string></array>
+  <key>CFBundleLocalizations</key><array>$LANGS</array>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$VERSION</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.music</string>

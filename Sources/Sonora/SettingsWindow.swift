@@ -1,12 +1,12 @@
 import AppKit
 
 private let colors: [([Int], String)] = [
-    ([0xff, 0x5c, 0x5c], "Красный"), ([0xff, 0xc8, 0x3d], "Жёлтый"), ([0x5f, 0xd6, 0x7a], "Зелёный"), ([0x3d, 0xd6, 0xc4], "Бирюзовый"),
-    ([0x5a, 0xa9, 0xff], "Синий"), ([0xa9, 0x8b, 0xff], "Сиреневый"), ([0xff, 0x7a, 0xc0], "Розовый"),
+    ([0xff, 0x5c, 0x5c], L("Красный")), ([0xff, 0xc8, 0x3d], L("Жёлтый")), ([0x5f, 0xd6, 0x7a], L("Зелёный")), ([0x3d, 0xd6, 0xc4], L("Бирюзовый")),
+    ([0x5a, 0xa9, 0xff], L("Синий")), ([0xa9, 0x8b, 0xff], L("Сиреневый")), ([0xff, 0x7a, 0xc0], L("Розовый")),
 ]
 
 final class SettingsWindow: SideWindow {
-    static let pages = ["Вид", "Запуск", "Звук", "Видео", "Субтитры", "Плейлист", "Управление", "Клавиши", "Ambient", "Сеть", "Обновления"]
+    static let pages = [L("Вид"), L("Запуск"), L("Звук"), L("Видео"), L("Субтитры"), L("Плейлист"), L("Управление"), L("Клавиши"), "Ambient", L("Сеть"), L("Обновления")]
     private let root = Flipped()
     private let side: SideList
     private var scroll: NSScrollView?
@@ -17,7 +17,7 @@ final class SettingsWindow: SideWindow {
 
     init(_ player: Player) {
         side = SideList(player)
-        super.init(player, "Настройки", NSSize(width: 640, height: 470), least: NSSize(width: 560, height: 300))
+        super.init(player, L("Настройки"), NSSize(width: 640, height: 470), least: NSSize(width: 560, height: 300))
         window.contentView = root
         side.owner = self
         side.frame = NSRect(x: 0, y: 34, width: 134, height: root.bounds.height - 34)
@@ -138,7 +138,7 @@ final class SettingsWindow: SideWindow {
         p.row(name, [Pick.make(list.map(\.1), list.firstIndex { $0.0 == now }) { [unowned self] i in change { $0[keyPath: path] = list[i].0 } }] + more)
     }
     private func language(_ p: Page, _ name: String, _ path: Path<String>) {
-        pick(p, name, path, [("", "Как в файле")] + languages.map { ($0.codes[0], $0.name) })
+        pick(p, name, path, [("", L("Как в файле"))] + languages.map { ($0.codes[0], $0.name) })
     }
 
     // MARK: страницы
@@ -148,13 +148,20 @@ final class SettingsWindow: SideWindow {
         let cards = Cards(player)
         cards.look = p.look
         p.wide(cards, height: 78)
-        choose(p, "Фон", \.mode, [(.dark, "Тёмный"), (.light, "Светлый"), (.system, "Как в macOS")])
-        pick(p, "Размер", \.zoom, zooms.map { ($0, "\(Int(($0 * 100).rounded()))%") }, more: [p.text("или ⌘+ и ⌘-")])
+        let codes = [""] + Words.all.map(\.code)
+        p.row(L("Язык"), [Pick.make([L("Как в macOS")] + Words.all.map(\.name), codes.firstIndex(of: s.language)) { [unowned self] i in
+            if codes[i] == player.state.settings.language { return }
+            player.state.settings.language = codes[i]
+            player.save()
+            askRestart()
+        }])
+        choose(p, L("Фон"), \.mode, [(.dark, L("Тёмный")), (.light, L("Светлый")), (.system, L("Как в macOS"))])
+        pick(p, L("Размер"), \.zoom, zooms.map { ($0, "\(Int(($0 * 100).rounded()))%") }, more: [p.text(L("или ⌘+ и ⌘-"))])
         let swatches = Swatches(player)
         swatches.look = p.look
         swatches.widthAnchor.constraint(equalToConstant: 194).isActive = true
         swatches.heightAnchor.constraint(equalToConstant: 24).isActive = true
-        p.row("Цвет", [swatches, Well.make(player.state.settings.accent.map(color) ?? p.look.accent) { [unowned self] c in
+        p.row(L("Цвет"), [swatches, Well.make(player.state.settings.accent.map(color) ?? p.look.accent) { [unowned self] c in
             // страницу не перестраиваем: палитра ещё открыта
             shownLook = nil
             player.state.settings.accent = c
@@ -162,17 +169,17 @@ final class SettingsWindow: SideWindow {
             player.ui.applySettings()
             swatches.look = look
         }])
-        pick(p, "Спектр", \.spectrum, Spectrum.allCases.map { ($0, $0.name) })
-        check(p, "Спектр от зелёного к красному", \.rainbow)
-        check(p, "Падающие пики над спектром", \.peaks)
-        check(p, "Подсказки при наведении мыши", \.hints)
-        p.add(Push.check("Держать поверх других окон", player.state.onTop) { [unowned self] _ in player.togglePin() })
-        p.add(Push.check("Показывать оставшееся время", player.state.remaining) { [unowned self] on in
+        pick(p, L("Спектр"), \.spectrum, Spectrum.allCases.map { ($0, $0.name) })
+        check(p, L("Спектр от зелёного к красному"), \.rainbow)
+        check(p, L("Падающие пики над спектром"), \.peaks)
+        check(p, L("Подсказки при наведении мыши"), \.hints)
+        p.add(Push.check(L("Держать поверх других окон"), player.state.onTop) { [unowned self] _ in player.togglePin() })
+        p.add(Push.check(L("Показывать оставшееся время"), player.state.remaining) { [unowned self] on in
             player.state.remaining = on
             player.save()
         })
         _ = s
-        p.add(Push.make("Вернуть всё как было", hint: "Все настройки, кроме клавиш и своих сцен") { [unowned self] in
+        p.add(Push.make(L("Вернуть всё как было"), hint: L("Все настройки, кроме клавиш и своих сцен")) { [unowned self] in
             change(again: true) { s in
                 var new = Settings()
                 (new.keys, new.width, new.scenes, new.ambient) = (s.keys, s.width, s.scenes, s.ambient)
@@ -182,66 +189,76 @@ final class SettingsWindow: SideWindow {
         })
     }
 
+    /// Тексты читаются один раз при запуске.
+    private func askRestart() {
+        let a = NSAlert()
+        a.messageText = L("Язык сменится после перезапуска")
+        a.informativeText = L("Перезапустить Sonora сейчас?")
+        a.addButton(withTitle: L("Перезапустить"))
+        a.addButton(withTitle: L("Позже"))
+        a.beginSheetModal(for: window) { if $0 == .alertFirstButtonReturn { Updater.relaunch() } }
+    }
+
     private func start(_ p: Page) {
         let s = player.state.settings
-        check(p, "Открывать последний трек при запуске", \.resume, again: true)
-        let auto = Push.check("И сразу его включать", s.autoplay) { [unowned self] on in change { $0.autoplay = on } }
+        check(p, L("Открывать последний трек при запуске"), \.resume, again: true)
+        let auto = Push.check(L("И сразу его включать"), s.autoplay) { [unowned self] on in change { $0.autoplay = on } }
         auto.isEnabled = s.resume
         p.add(auto)
-        check(p, "Помнить место в длинных записях", \.places)
-        check(p, "Открывать файлы на паузе", \.openPaused)
-        check(p, "Сам переходить к следующему", \.autoNext)
-        check(p, "Клавиши музыки на клавиатуре и наушниках", \.mediaKeys)
-        var volume: [NSView] = [Push.check("При запуске всегда", s.startVolume != nil) { [unowned self] on in change(again: true) { $0.startVolume = on ? 0.8 : nil } }]
+        check(p, L("Помнить место в длинных записях"), \.places)
+        check(p, L("Открывать файлы на паузе"), \.openPaused)
+        check(p, L("Сам переходить к следующему"), \.autoNext)
+        check(p, L("Клавиши музыки на клавиатуре и наушниках"), \.mediaKeys)
+        var volume: [NSView] = [Push.check(L("При запуске всегда"), s.startVolume != nil) { [unowned self] on in change(again: true) { $0.startVolume = on ? 0.8 : nil } }]
         if let v = s.startVolume {
             let shown = p.text("\(Int((v * 100).rounded()))%")
-            volume += [Slide.make(v, 0...1, width: 130, name: "Громкость при запуске") { [unowned self] v in
+            volume += [Slide.make(v, 0...1, width: 130, name: L("Громкость при запуске")) { [unowned self] v in
                 shown.stringValue = "\(Int((v * 100).rounded()))%"
                 change { $0.startVolume = v }
             }, shown]
         }
-        p.row("Громкость", volume)
-        p.add(Push.make("Забыть историю", hint: "Последний трек и места в длинных записях. Плейлист и закладки останутся") { [unowned self] in player.forgetHistory() })
+        p.row(L("Громкость"), volume)
+        p.add(Push.make(L("Забыть историю"), hint: L("Последний трек и места в длинных записях. Плейлист и закладки останутся")) { [unowned self] in player.forgetHistory() })
     }
 
     private func sound(_ p: Page) {
         let s = player.state.settings
         let devices = Engine.devices().map(\.name)
-        var names = ["Как в macOS"] + devices
+        var names = [L("Как в macOS")] + devices
         // выбранное устройство могли отключить
         if let d = s.device, !devices.contains(d) { names.append(d) }
-        p.row("Куда играть", [Pick.make(names, s.device.flatMap(names.firstIndex) ?? 0) { [unowned self] i in
+        p.row(L("Куда играть"), [Pick.make(names, s.device.flatMap(names.firstIndex) ?? 0) { [unowned self] i in
             player.state.settings.device = i == 0 ? nil : names[i]
             player.useDevice()
             player.save()
             build()
         }])
-        language(p, "Язык дорожки", \.soundLanguage)
-        choose(p, "Усиление", \.boost, [0.0, 3, 6, 10].map { ($0, $0 == 0 ? "Нет" : "+\(short($0)) дБ") })
-        let balance = Slide.make(s.balance, -1...1, width: 130, name: "Баланс") { [unowned self] v in change { $0.balance = abs(v) < 0.06 ? 0 : v } }
-        p.row("Баланс", [p.text("Л"), balance, p.text("П"), Push.make("По центру") { [unowned self] in
+        language(p, L("Язык дорожки"), \.soundLanguage)
+        choose(p, L("Усиление"), \.boost, [0.0, 3, 6, 10].map { ($0, $0 == 0 ? L("Нет") : L("+\(short($0)) дБ")) })
+        let balance = Slide.make(s.balance, -1...1, width: 130, name: L("Баланс")) { [unowned self] v in change { $0.balance = abs(v) < 0.06 ? 0 : v } }
+        p.row(L("Баланс"), [p.text(L("Л")), balance, p.text(L("П")), Push.make(L("По центру")) { [unowned self] in
             balance.doubleValue = 0
             change { $0.balance = 0 }
         }])
-        check(p, "Моно: одно и то же в оба уха", \.mono)
-        p.add(Push.check("Одинаковая громкость треков", player.state.leveling, hint: "Тихие треки станут громче, громкие тише") { [unowned self] on in
+        check(p, L("Моно: одно и то же в оба уха"), \.mono)
+        p.add(Push.check(L("Одинаковая громкость треков"), player.state.leveling, hint: L("Тихие треки станут громче, громкие тише")) { [unowned self] on in
             player.state.leveling = on
             player.applyLeveling()
             player.save()
         })
         let repeats: [Repeat] = [.off, .all, .one]
-        p.row("Повтор", [Choice.make(["Выключен", "Список", "Трек"], repeats.firstIndex(of: player.state.repeat)) { [unowned self] i in player.set(repeat: repeats[i]) }])
-        p.add(Push.make("Эквалайзер…") { [unowned self] in player.ui.equalizer.show() })
+        p.row(L("Повтор"), [Choice.make([L("Выключен"), L("Список"), L("Трек")], repeats.firstIndex(of: player.state.repeat)) { [unowned self] i in player.set(repeat: repeats[i]) }])
+        p.add(Push.make(L("Эквалайзер…")) { [unowned self] in player.ui.equalizer.show() })
     }
 
     private func video(_ p: Page) {
         let s = player.state.settings
-        check(p, "Открывать видео сразу на весь экран", \.autoFull)
-        check(p, "Декодировать на видеочипе", \.hardware, hint: "Меньше греет и бережёт батарею. Выключите, если картинка искажена")
-        check(p, "Убирать гребёнку у старых записей", \.deinterlace, hint: "Для чересстрочного видео с DVD и телевидения")
-        check(p, "Показывать громкость и время поверх видео", \.osd)
-        check(p, "Кадры при наведении на полосу перемотки", \.thumbnails)
-        for (i, (name, range)) in [("Яркость", -0.5...0.5), ("Контраст", 0.5...1.8), ("Насыщенность", 0.0...2.0), ("Гамма", 0.5...2.0)].enumerated() {
+        check(p, L("Открывать видео сразу на весь экран"), \.autoFull)
+        check(p, L("Декодировать на видеочипе"), \.hardware, hint: L("Меньше греет и бережёт батарею. Выключите, если картинка искажена"))
+        check(p, L("Убирать гребёнку у старых записей"), \.deinterlace, hint: L("Для чересстрочного видео с DVD и телевидения"))
+        check(p, L("Показывать громкость и время поверх видео"), \.osd)
+        check(p, L("Кадры при наведении на полосу перемотки"), \.thumbnails)
+        for (i, (name, range)) in [(L("Яркость"), -0.5...0.5), (L("Контраст"), 0.5...1.8), (L("Насыщенность"), 0.0...2.0), (L("Гамма"), 0.5...2.0)].enumerated() {
             let shown = p.text(String(format: "%.2f", s.picture[i]))
             p.row(name, [Slide.make(s.picture[i], range, name: name) { [unowned self] v in
                 let v = (v * 20).rounded() / 20
@@ -249,10 +266,10 @@ final class SettingsWindow: SideWindow {
                 if player.state.settings.picture[i] != v { change { $0.picture[i] = v } }
             }, shown])
         }
-        p.add(Push.make("Обычная картинка") { [unowned self] in change(again: true) { $0.picture = Settings().picture } })
-        choose(p, "Прятать кнопки", \.hideAfter, [1.0, 2, 4].map { ($0, "через \(short($0)) с") })
-        let folder = s.snapshots.map { ($0 as NSString).lastPathComponent } ?? "Изображения, Sonora"
-        p.row("Снимки кадров", [Push.make(folder, hint: "Выбрать папку") { [unowned self] in
+        p.add(Push.make(L("Обычная картинка")) { [unowned self] in change(again: true) { $0.picture = Settings().picture } })
+        choose(p, L("Прятать кнопки"), \.hideAfter, [1.0, 2, 4].map { ($0, L("через \(short($0)) с")) })
+        let folder = s.snapshots.map { ($0 as NSString).lastPathComponent } ?? L("Изображения, Sonora")
+        p.row(L("Снимки кадров"), [Push.make(folder, hint: L("Выбрать папку")) { [unowned self] in
             let d = NSOpenPanel()
             d.canChooseFiles = false
             d.canChooseDirectories = true
@@ -263,46 +280,46 @@ final class SettingsWindow: SideWindow {
 
     private func subtitles(_ p: Page) {
         let s = player.state.settings
-        p.add(Push.check("Показывать субтитры", player.state.subtitles) { [unowned self] on in
+        p.add(Push.check(L("Показывать субтитры"), player.state.subtitles) { [unowned self] on in
             player.state.subtitles = on
             player.save()
         })
-        check(p, "Находить их самому рядом с фильмом и внутри него", \.subtitleAuto)
-        language(p, "Язык", \.subtitleLanguage)
-        pick(p, "Кодировка", \.subtitleEncoding, [("", "Определять самой"), ("UTF-8", "UTF-8"), ("CP1251", "Кириллица, Windows"), ("KOI8-R", "Кириллица, KOI8"),
-                                                 ("CP1252", "Западная Европа"), ("CP1254", "Турецкая"), ("GB18030", "Китайская"), ("SHIFT-JIS", "Японская")])
-        choose(p, "Размер", \.subtitleSize, [(0.8, "Мелкие"), (1, "Обычные"), (1.4, "Крупные"), (1.9, "Огромные")])
-        let list: [([Int], String)] = [([255, 255, 255], "Белый"), ([255, 226, 80], "Жёлтый")]
-        p.row("Цвет", [Choice.make(list.map(\.1), list.firstIndex { $0.0 == s.subtitleColor }) { [unowned self] i in change(again: true) { $0.subtitleColor = list[i].0 } },
+        check(p, L("Находить их самому рядом с фильмом и внутри него"), \.subtitleAuto)
+        language(p, L("Язык"), \.subtitleLanguage)
+        pick(p, L("Кодировка"), \.subtitleEncoding, [("", L("Определять самой")), ("UTF-8", "UTF-8"), ("CP1251", L("Кириллица, Windows")), ("KOI8-R", L("Кириллица, KOI8")),
+                                                 ("CP1252", L("Западная Европа")), ("CP1254", L("Турецкая")), ("GB18030", L("Китайская")), ("SHIFT-JIS", L("Японская"))])
+        choose(p, L("Размер"), \.subtitleSize, [(0.8, L("Мелкие")), (1, L("Обычные")), (1.4, L("Крупные")), (1.9, L("Огромные"))])
+        let list: [([Int], String)] = [([255, 255, 255], L("Белый")), ([255, 226, 80], L("Жёлтый"))]
+        p.row(L("Цвет"), [Choice.make(list.map(\.1), list.firstIndex { $0.0 == s.subtitleColor }) { [unowned self] i in change(again: true) { $0.subtitleColor = list[i].0 } },
                        Well.make(color(s.subtitleColor)) { [unowned self] c in change { $0.subtitleColor = c } }])
-        check(p, "Чёрная обводка", \.subtitleOutline)
-        check(p, "Тёмная подложка", \.subtitleBack)
-        choose(p, "Место", \.subtitleTop, [(false, "Внизу"), (true, "Вверху")])
-        p.row("Отступ", [Slide.make(s.subtitleMargin, 4...160, name: "Отступ") { [unowned self] v in change { $0.subtitleMargin = v } }])
-        p.note("Новый язык и кодировка подействуют на следующий открытый фильм.")
+        check(p, L("Чёрная обводка"), \.subtitleOutline)
+        check(p, L("Тёмная подложка"), \.subtitleBack)
+        choose(p, L("Место"), \.subtitleTop, [(false, L("Внизу")), (true, L("Вверху"))])
+        p.row(L("Отступ"), [Slide.make(s.subtitleMargin, 4...160, name: L("Отступ")) { [unowned self] v in change { $0.subtitleMargin = v } }])
+        p.note(L("Новый язык и кодировка подействуют на следующий открытый фильм."))
     }
 
     private func list(_ p: Page) {
-        choose(p, "Строки", \.twoLines, [(false, "Плотные"), (true, "В две линии")])
-        check(p, "Номера треков", \.numbers)
-        check(p, "Сразу играть то, что добавлено", \.playAdded)
-        choose(p, "Файл из Finder", \.replaceList, [(false, "Добавить к списку"), (true, "Начать новый список")])
+        choose(p, L("Строки"), \.twoLines, [(false, L("Плотные")), (true, L("В две линии"))])
+        check(p, L("Номера треков"), \.numbers)
+        check(p, L("Сразу играть то, что добавлено"), \.playAdded)
+        choose(p, L("Файл из Finder"), \.replaceList, [(false, L("Добавить к списку")), (true, L("Начать новый список"))])
     }
 
     private func control(_ p: Page) {
-        choose(p, "Прокрутка", \.wheel, [(.volume, "Громкость"), (.seek, "Перемотка"), (.nothing, "Ничего")])
-        check(p, "Щелчок по видео ставит на паузу", \.clickPause)
-        check(p, "Двойной щелчок раскрывает видео на весь экран", \.doubleFull)
-        choose(p, "Шаг перемотки", \.step, [3.0, 5, 10, 15, 30].map { ($0, "\(short($0)) с") })
-        choose(p, "Шаг громкости", \.volumeStep, [0.02, 0.05, 0.1].map { ($0, "\(Int(($0 * 100).rounded()))%") })
+        choose(p, L("Прокрутка"), \.wheel, [(.volume, L("Громкость")), (.seek, L("Перемотка")), (.nothing, L("Ничего"))])
+        check(p, L("Щелчок по видео ставит на паузу"), \.clickPause)
+        check(p, L("Двойной щелчок раскрывает видео на весь экран"), \.doubleFull)
+        choose(p, L("Шаг перемотки"), \.step, [3.0, 5, 10, 15, 30].map { ($0, L("\(short($0)) с")) })
+        choose(p, L("Шаг громкости"), \.volumeStep, [0.02, 0.05, 0.1].map { ($0, "\(Int(($0 * 100).rounded()))%") })
     }
 
     private func keys(_ p: Page) {
-        p.note("Щёлкните по клавише и нажмите новую. Занятые меняются местами.")
+        p.note(L("Щёлкните по клавише и нажмите новую. Занятые меняются местами."))
         p.spacing = 4
         for a in Action.allCases {
             let waiting = binding == a
-            let b = Push.make(waiting ? "Нажмите клавишу…" : player.state.settings.key(a).label) { [unowned self] in
+            let b = Push.make(waiting ? L("Нажмите клавишу…") : player.state.settings.key(a).label) { [unowned self] in
                 binding = waiting ? nil : a
                 build()
             }
@@ -312,7 +329,7 @@ final class SettingsWindow: SideWindow {
             p.row(a.usual.name, [b], left: 160)
         }
         p.space(12)
-        p.add(Push.make("Вернуть обычные клавиши") { [unowned self] in
+        p.add(Push.make(L("Вернуть обычные клавиши")) { [unowned self] in
             binding = nil
             change(again: true) { $0.keys = [:] }
         })
@@ -320,32 +337,39 @@ final class SettingsWindow: SideWindow {
 
     private func ambient(_ p: Page) {
         let v = player.ui.visual, s = player.state.settings
-        p.row("Визуализация", [Pick.make(visualNames, s.visual) { [unowned self] i in
+        p.row(L("Визуализация"), [Pick.make(visualNames, s.visual) { [unowned self] i in
             change { $0.visual = i }
             v.play()
-        }, Push.make("Открыть") { v.show(ambient: false) }])
-        p.row("Плавность", [Choice.make(["30 кадров, экономно", "60 кадров"], s.visualFps == 30 ? 0 : s.visualFps == 60 ? 1 : nil) { [unowned self] i in
+        }, Push.make(L("Открыть")) { v.show(ambient: false) }])
+        p.row(L("Плавность"), [Choice.make([L("30 кадров, экономно"), L("60 кадров")], s.visualFps == 30 ? 0 : s.visualFps == 60 ? 1 : nil) { [unowned self] i in
             change { $0.visualFps = i == 0 ? 30 : 60 }
             v.play()
         }])
         p.space(16)
-        p.row("Ambient mode", [Push.make("Открыть") { v.show(ambient: true) }, Push.make("Своё видео…") { v.addScene() }])
+        p.row("Ambient mode", [Push.make(L("Открыть")) { v.show(ambient: true) }, Push.make(L("Своё видео…")) { v.addScene() }, Push.make(L("Папка с фото…")) { v.addPhotos(folder: true) }])
         let q = [0, 1080, 1440, 2160]
-        p.row("Качество", [Pick.make(["Авто, для этого Mac \(heightName(bestHeight))", "1080p, экономно", "1440p", "4K"], q.firstIndex(of: s.quality)) { [unowned self] i in
+        p.row(L("Качество"), [Pick.make([L("Авто, для этого Mac \(heightName(bestHeight))"), L("1080p, экономно"), "1440p", "4K"], q.firstIndex(of: s.quality)) { [unowned self] i in
             change { $0.quality = q[i] }
             gallery?.needsDisplay = true
         }])
-        p.row("Темнее", [Slide.make(s.dim, 0...0.8, name: "Темнее") { [unowned self] x in change { $0.dim = x } }])
-        p.row("Фоновые звуки", [Push.make("Настроить…") { [unowned self] in player.ui.calm.show() }])
-        p.row("Звук сцены", [Slide.make(s.nature, 0...1, name: "Звук сцены") { [unowned self] x in
+        p.row(L("Темнее"), [Slide.make(s.dim, 0...0.8, name: L("Темнее")) { [unowned self] x in change { $0.dim = x } }])
+        p.row(L("Фоновые звуки"), [Push.make(L("Настроить…")) { [unowned self] in player.ui.calm.show() }])
+        p.row(L("Звук сцены"), [Slide.make(s.nature, 0...1, name: L("Звук сцены")) { [unowned self] x in
             change { $0.nature = x }
             v.play()
         }])
-        p.note("Сцены скачиваются из интернета и хранятся на этом Mac.")
+        p.row(L("Снимки меняются"), [Pick.make(paces.map(paceName), paces.firstIndex(of: s.photoPace)) { [unowned self] i in
+            change { $0.photoPace = paces[i] }
+            v.play()
+        }])
+        check(p, L("Приветствие при входе"), \.greeting)
+        check(p, L("Приветствие голосом, на английском"), \.greetingVoice)
+        p.note(L("Сцены скачиваются из интернета и хранятся на этом Mac."))
         let g = GalleryView(player)
         g.look = p.look
         g.hints = s.hints
         gallery = g
+        g.changedSize = { [unowned self] in fitGallery() }
         p.wide(g)
         height = g.heightAnchor.constraint(equalToConstant: 100)
         height?.isActive = true
@@ -357,16 +381,16 @@ final class SettingsWindow: SideWindow {
 
     private func network(_ p: Page) {
         let s = player.state.settings
-        choose(p, "Ждать ответа", \.timeout, [5, 15, 30, 60].map { ($0, "\($0) с") })
-        p.row("Прокси", [Field.make(s.proxy, "http://адрес:порт") { [unowned self] t in change { $0.proxy = t } }])
-        p.row("User-Agent", [Field.make(s.agent, "Обычный") { [unowned self] t in change { $0.agent = t } }])
-        p.note("Действует на радио и прямые ссылки. YouTube и другие сервисы играют в своём плеере.")
+        choose(p, L("Ждать ответа"), \.timeout, [5, 15, 30, 60].map { ($0, L("\($0) с")) })
+        p.row(L("Прокси"), [Field.make(s.proxy, L("http://адрес:порт")) { [unowned self] t in change { $0.proxy = t } }])
+        p.row("User-Agent", [Field.make(s.agent, L("Обычный")) { [unowned self] t in change { $0.agent = t } }])
+        p.note(L("Действует на радио и прямые ссылки. YouTube и другие сервисы играют в своём плеере."))
     }
 
     private func update(_ p: Page) {
         p.title("Sonora Media Player \(Updater.version)", 17)
         updateRows(player, p)
-        p.add(NSStackView(views: [Push.make("Что нового") { [unowned self] in player.ui.about.show() }, Push.make("Подсказки и клавиши") { [unowned self] in player.ui.tips.show() }]))
+        p.add(NSStackView(views: [Push.make(L("Что нового")) { [unowned self] in player.ui.about.show() }, Push.make(L("Подсказки и клавиши")) { [unowned self] in player.ui.tips.show() }]))
     }
 }
 
@@ -376,34 +400,34 @@ func updateRows(_ player: Player, _ p: Page) {
     var row: [NSView]
     switch u.status {
     case .available(let r):
-        row = [Push.make("Обновить до \(r.version)", hint: r.notes, primary: true) { u.install() }, p.text("Вышла новая версия")]
+        row = [Push.make(L("Обновить до \(r.version)"), hint: r.notes, primary: true) { u.install() }, p.text(L("Вышла новая версия"))]
     case .loading(let part):
         let bar = NSProgressIndicator()
         bar.isIndeterminate = false
         (bar.minValue, bar.maxValue, bar.doubleValue) = (0, 1, part)
         bar.widthAnchor.constraint(equalToConstant: 170).isActive = true
-        row = [bar, p.text("Скачиваю, \(Int(part * 100))%")]
-    case .installing: row = [p.text("Проверяю и устанавливаю…")]
-    case .ready: row = [Push.make("Перезапустить", primary: true) { Updater.relaunch() }, p.text("Новая версия установлена")]
+        row = [bar, p.text(L("Скачиваю, \(Int(part * 100))%"))]
+    case .installing: row = [p.text(L("Проверяю и устанавливаю…"))]
+    case .ready: row = [Push.make(L("Перезапустить"), primary: true) { Updater.relaunch() }, p.text(L("Новая версия установлена"))]
     default:
-        let b = Push.make("Проверить обновления") { u.check() }
+        let b = Push.make(L("Проверить обновления")) { u.check() }
         b.isEnabled = !u.busy
         let text = switch u.status {
-        case .checking: "Проверяю…"
-        case .latest: "У вас последняя версия"
+        case .checking: L("Проверяю…")
+        case .latest: L("У вас последняя версия")
         default: ""
         }
         row = [b, p.text(text)]
     }
     let line = NSStackView(views: row)
     p.add(line)
-    if case .failed(let e) = u.status { p.note("Не получилось: \(e).") }
+    if case .failed(let e) = u.status { p.note(L("Не получилось: \(e).")) }
     p.add(NSStackView(views: [
-        Push.check("Проверять раз в день", player.state.autoUpdate) { on in
+        Push.check(L("Проверять раз в день"), player.state.autoUpdate) { on in
             player.state.autoUpdate = on
             player.save()
         },
-        Push.make("Исходный код на GitHub") { NSWorkspace.shared.open(URL(string: Updater.home)!) },
+        Push.make(L("Исходный код на GitHub")) { NSWorkspace.shared.open(URL(string: Updater.home)!) },
     ]))
 }
 
@@ -422,7 +446,7 @@ private final class SideList: Canvas {
             if on { p.fill(r, 5, p.look.raised) }
             p.text(name, P(r.minX + 10, r.midY), p.bold(12), on ? p.look.accent : hover(id) ? p.look.text : p.look.dim, max: r.width - 14)
             if i == SettingsWindow.pages.count - 1 && player.updater.fresh { p.dot(P(r.maxX - 8, r.midY), 3, p.look.accent) }
-            area(Area(id: id, rect: r, label: name, value: on ? "выбрано" : nil, click: { [unowned owner] in owner.turn(to: i) }))
+            area(Area(id: id, rect: r, label: name, value: on ? L("выбрано") : nil, click: { [unowned owner] in owner.turn(to: i) }))
         }
     }
 }
@@ -438,7 +462,7 @@ private final class Cards: Canvas {
         for (i, kind) in Kind.allCases.enumerated() {
             let r = CGRect(x: CGFloat(i) * (w + 8), y: 0, width: w, height: bounds.height), on = player.state.settings.kind == kind
             card(p, r, kind, on, hover(kind.rawValue))
-            area(Area(id: kind.rawValue, rect: r, label: kind.name, value: on ? "выбрано" : nil, click: { [unowned self] in
+            area(Area(id: kind.rawValue, rect: r, label: kind.name, value: on ? L("выбрано") : nil, click: { [unowned self] in
                 player.state.settings.kind = kind
                 player.ui.applySettings()
                 needsDisplay = true
@@ -494,13 +518,13 @@ private final class Swatches: Canvas {
 
     override func paint(_ p: Painter) {
         let s = player.state.settings
-        var own: [([Int]?, NSColor, String)] = [(nil, Look.sample(s.kind, light: p.look.light).accent, "Как в виде")]
+        var own: [([Int]?, NSColor, String)] = [(nil, Look.sample(s.kind, light: p.look.light).accent, L("Как в виде"))]
         for (c, name) in colors { own.append((c, color(c), name)) }
         for (i, (value, ink, name)) in own.enumerated() {
             let c = P(12 + CGFloat(i) * 24, 12), on = s.accent == value
             p.dot(c, 6.5, ink)
             if on || hover(name) { p.ring(c, 9, 1.5, on ? p.look.text : p.look.dim) }
-            area(Area(id: name, rect: CGRect(center: c, 22, 24), label: name, hint: name, value: on ? "выбрано" : nil, click: { [unowned self] in
+            area(Area(id: name, rect: CGRect(center: c, 22, 24), label: name, hint: name, value: on ? L("выбрано") : nil, click: { [unowned self] in
                 player.state.settings.accent = value
                 player.ui.applySettings()
                 needsDisplay = true

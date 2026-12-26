@@ -111,7 +111,7 @@ func embed(_ link: String) -> Embed? {
             guard let start = ["video", "clip"].first(where: p.hasPrefix) else { continue }
             let both = p.dropFirst(start.count).split(separator: "%").first?.split(separator: "_", maxSplits: 1) ?? []
             guard both.count == 2, let owner = id(String(both[0])), let video = id(String(both[1])) else { continue }
-            return .frame("VK Видео", "https://vkvideo.ru/video_ext.php?oid=\(owner)&id=\(video)&hd=2&autoplay=1")
+            return .frame(L("VK Видео"), "https://vkvideo.ru/video_ext.php?oid=\(owner)&id=\(video)&hd=2&autoplay=1")
         }
         return nil
     default:
@@ -121,7 +121,7 @@ func embed(_ link: String) -> Embed? {
 
 /// Название, пока настоящее не пришло с сайта.
 func linkTitle(_ link: String) -> String {
-    if let e = embed(link) { return "Видео с \(e.service)" }
+    if let e = embed(link) { return L("Видео с \(e.service)") }
     guard let u = Url(link) else { return link }
     guard let last = u.path.last else { return u.host }
     return (last.removingPercentEncoding ?? last).replacingOccurrences(of: "_", with: " ")

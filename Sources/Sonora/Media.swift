@@ -3,7 +3,7 @@ import CSonora
 
 struct Trouble: Error { let text: String }
 /// Ссылка рабочая, но это страница, а не сам файл.
-let isPage = "это страница сайта"
+let isPage = L("это страница сайта")
 
 /// Настройки, которые нужны декодеру.
 struct Prefs: Equatable {
@@ -90,22 +90,22 @@ final class Media: @unchecked Sendable {
                 shape = Shape(size: CGSize(width: Double(s.width), height: Double(s.height)), turn: s.rotation, fps: s.fps)
             }
         }
-        if sounds.isEmpty && shape == nil { throw Trouble(text: isLink(path) ? isPage : "в файле нет звука и видео") }
+        if sounds.isEmpty && shape == nil { throw Trouble(text: isLink(path) ? isPage : L("в файле нет звука и видео")) }
     }
 
     private var fileProblem: String {
-        if !exists(path) { return "файла больше нет на месте" }
-        if !FileManager.default.isReadableFile(atPath: path) { return "нет прав прочитать этот файл" }
+        if !exists(path) { return L("файла больше нет на месте") }
+        if !FileManager.default.isReadableFile(atPath: path) { return L("нет прав прочитать этот файл") }
         let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int) ?? nil
-        return size == 0 ? "файл пустой" : "файл повреждён или это не музыка и не видео"
+        return size == 0 ? L("файл пустой") : L("файл повреждён или это не музыка и не видео")
     }
 
     private func linkProblem(_ log: String) -> String {
         let has = { (words: [String]) in words.contains { log.localizedCaseInsensitiveContains($0) } }
-        if has(["404", "not found"]) { return "по этой ссылке ничего нет" }
-        if has(["resolve", "nodename", "Network is", "No route", "Input/output"]) { return "сайт не отвечает, проверьте ссылку и интернет" }
-        if has(["timed out", "refused", "reset"]) { return "сайт не отвечает" }
-        if has(["Immediate exit"]) { return "отменено" }
+        if has(["404", "not found"]) { return L("по этой ссылке ничего нет") }
+        if has(["resolve", "nodename", "Network is", "No route", "Input/output"]) { return L("сайт не отвечает, проверьте ссылку и интернет") }
+        if has(["timed out", "refused", "reset"]) { return L("сайт не отвечает") }
+        if has(["Immediate exit"]) { return L("отменено") }
         return isPage
     }
 
@@ -116,9 +116,9 @@ final class Media: @unchecked Sendable {
 
     private func names(_ kind: SNKind) -> [String] {
         (0..<Int(sn_count(raw, kind))).map { i in
-            guard let s = stream(kind, i) else { return "Дорожка \(i + 1)" }
+            guard let s = stream(kind, i) else { return L("Дорожка \(i + 1)") }
             let parts = [text(s.title), text(s.language)].filter { !$0.isEmpty && $0 != "und" }
-            return parts.isEmpty ? "Дорожка \(i + 1)" : "\(i + 1). \(parts.joined(separator: ", "))"
+            return parts.isEmpty ? L("Дорожка \(i + 1)") : "\(i + 1). \(parts.joined(separator: ", "))"
         }
     }
 

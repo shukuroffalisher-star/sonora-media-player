@@ -28,7 +28,13 @@ final class Player {
     private var wave = Cancel()
     /// Полоса перемотки под пальцем.
     var seeking: Double?
-    var message = "" { didSet { if message != oldValue { since = now() } } }
+    var message = "" { didSet { if message != oldValue { (since, stuck) = (now(), false) } } }
+    /// Сообщение о неудаче: само не гаснет, пока ничего не играет.
+    private var stuck = false
+    private func complain(_ text: String) {
+        message = text
+        stuck = true
+    }
     private var since = 0.0
 
     // видео
@@ -70,7 +76,7 @@ final class Player {
     func begin(opening files: [String]) {
         usePrefs()
         if let d = state.settings.device, !engine.use(device: d) {
-            message = "«\(d)» не подключено, играю как в macOS"
+            message = L("«\(d)» не подключено, играю как в macOS")
             state.settings.device = nil
         }
         if files.isEmpty && state.settings.resume { restore() }
@@ -79,7 +85,10 @@ final class Player {
             state.checked = Int(Date().timeIntervalSince1970)
             updater.check()
         }
-        if !files.isEmpty { open(files) } else if !state.welcomed { ui.tips.show() }
+        if !files.isEmpty { open(files) } else if !state.introduced {
+            ui.welcome.show()
+            state.introduced = true
+        }
         state.welcomed = true
     }
 
@@ -155,13 +164,13 @@ final class Player {
     func add(_ paths: [String]) {
         read(paths) { [self] found in
             if found.isEmpty {
-                message = "Здесь нет музыки и видео, которые умеет Sonora"
+                message = L("Здесь нет музыки и видео, которые умеет Sonora")
                 return
             }
             let before = state.playlist.count
             let first = append(found)
             let added = state.playlist.count - before
-            message = added == 0 ? "Это уже есть в списке" : "Добавлено: \(tracks(added))"
+            message = added == 0 ? L("Это уже есть в списке") : L("Добавлено: \(tracks(added))")
             // пустой плеер сразу играет то, что в него бросили
             if state.settings.playAdded || (before == 0 && !loaded), let first { playOpened(first) }
         }
@@ -171,7 +180,7 @@ final class Player {
     func open(_ paths: [String]) {
         read(paths) { [self] found in
             guard !found.isEmpty else {
-                message = "Этот файл Sonora не играет"
+                message = L("Этот файл Sonora не играет")
                 return
             }
             if state.settings.replaceList && !state.playlist.isEmpty { clear() }
@@ -229,7 +238,7 @@ final class Player {
         guard state.playlist.indices.contains(i) else { return }
         let place = state.settings.places ? state.positions[state.playlist[i]] : nil
         start(i, paused: paused, at: place ?? 0)
-        if let place, message.isEmpty { message = "Продолжаем с \(clock(place))" }
+        if let place, message.isEmpty { message = L("Продолжаем с \(clock(place))") }
     }
 
     private func start(_ i: Int, paused: Bool, at: Double, track: Int? = nil, quiet: Bool = false) {
@@ -243,7 +252,7 @@ final class Player {
         if !quiet { message = "" }
         nowCurrent(i, path)
         if isLink(path) && embed(path) != nil { return showWeb(path, asPage: false) }
-        if isLink(path) { message = "Открываю ссылку…" }
+        if isLink(path) { message = L("Открываю ссылку…") }
         let media = Media(path)
         opening = media
         let s = state.settings
@@ -270,9 +279,9 @@ final class Player {
                     engine.load(deck, path: path, track: sound, paused: paused)
                     opened(path)
                 case .failure(let e):
-                    let text = (e as? Trouble)?.text ?? "неизвестная ошибка"
+                    let text = (e as? Trouble)?.text ?? L("неизвестная ошибка")
                     if text == isPage && isLink(path) { return showWeb(path, asPage: true) }
-                    failed("Не открывается: \(text)")
+                    failed(text)
                 }
                 ui.refresh()
             }
@@ -281,14 +290,14 @@ final class Player {
 
     /// Сломанный файл не должен останавливать весь список.
     private func failed(_ text: String) {
-        message = text
+        complain(L("Не открывается: \(text)"))
         failures += 1
         guard failures < state.playlist.count, failures < 20, state.settings.autoNext, let i = current, i + 1 < state.playlist.count else { return ui.pictureGone() }
         let mine = ticket, name = state.title(state.playlist[i])
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [self] in
             guard mine == ticket && !loaded else { return }
             // дальше на экране уже другой трек, поэтому называем виновника
-            message = "Пропущен «\(name)»: " + text.replacingOccurrences(of: "Не открывается: ", with: "")
+            message = L("Пропущен «\(name)»: \(text)")
             next(manual: false, keep: true)
         }
     }
@@ -342,15 +351,15 @@ final class Player {
         let e = asPage ? nil : embed(link)
         silence()
         guard let page = e.map({ Web($0, volume: state.volume, start: resume ?? 0) }) ?? Web(page: link) else {
-            message = "Не удалось открыть страницу"
+            complain(L("Не удалось открыть страницу"))
             return
         }
         page.failed = { [weak self, weak page] text in
             guard let self, page === self.web else { return }
-            self.message = "Не открывается: \(text)"
+            self.complain(L("Не открывается: \(text)"))
         }
         web = page
-        if case .frame = e { message = "Управление в окне видео" } else { message = e == nil ? "Управление в окне видео" : "" }
+        if case .frame = e { message = L("Управление в окне видео") } else { message = e == nil ? L("Управление в окне видео") : "" }
         ui.picture(had: false)
     }
 
@@ -539,7 +548,7 @@ final class Player {
         current = loaded ? now.flatMap(index) : nil
         selected = current
         marked = []
-        message = "Плейлист восстановлен"
+        message = L("Плейлист восстановлен")
         save()
     }
 
@@ -556,13 +565,13 @@ final class Player {
         // выделение встаёт на соседнюю строку, чтобы удалять подряд
         selected = state.playlist.isEmpty ? nil : min(first, state.playlist.count - 1)
         marked = selected.map { [$0] } ?? []
-        message = "Убрано: \(tracks(rows.count)). Вернуть: ⌘Z"
+        message = L("Убрано: \(tracks(rows.count)). Вернуть: ⌘Z")
         save()
     }
 
     func removeLost() {
         let lost = IndexSet(state.playlist.indices.filter { !isLink(state.playlist[$0]) && !exists(state.playlist[$0]) })
-        lost.isEmpty ? (message = "Все файлы на месте") : remove(lost)
+        lost.isEmpty ? (message = L("Все файлы на месте")) : remove(lost)
         ui.refresh()
     }
 
@@ -617,7 +626,7 @@ final class Player {
         (current, selected, marked) = (nil, nil, [])
         state.playlist = []
         queue = []
-        message = "Список очищен. Вернуть: ⌘Z"
+        message = L("Список очищен. Вернуть: ⌘Z")
         save()
     }
 
@@ -625,7 +634,7 @@ final class Player {
         state.positions = [:]
         state.last = nil
         history = []
-        message = "История очищена"
+        message = L("История очищена")
         save()
     }
 
@@ -641,7 +650,7 @@ final class Player {
 
     func change(volume by: Double) {
         set(volume: state.volume + by)
-        say("Громкость \(Int((state.volume * 100).rounded()))%")
+        say(L("Громкость \(Int((state.volume * 100).rounded()))%"))
         save()
     }
 
@@ -650,14 +659,14 @@ final class Player {
         let before = muted, was = state.volume
         set(volume: before ?? 0)
         if before == nil { muted = max(was, 0.05) }
-        say(before == nil ? "Звук выключен" : "Громкость \(Int((state.volume * 100).rounded()))%")
+        say(before == nil ? L("Звук выключен") : L("Громкость \(Int((state.volume * 100).rounded()))%"))
     }
 
     var speed: Double { engine.speed }
     func set(speed: Double) {
         engine.speed = speed
         web?.speed(speed)
-        say(speed == 1 ? "Обычная скорость" : "Скорость \(short(speed))×")
+        say(speed == 1 ? L("Обычная скорость") : L("Скорость \(short(speed))×"))
         shown = nil
         ui.refresh()
     }
@@ -688,7 +697,7 @@ final class Player {
 
     func useDevice() {
         if engine.use(device: state.settings.device) { return }
-        message = "Не удалось сменить устройство"
+        complain(L("Не удалось сменить устройство"))
         state.settings.device = nil
         _ = engine.use(device: nil)
     }
@@ -732,7 +741,7 @@ final class Player {
         if marks.contains(where: { abs($0 - at) < 0.5 }) { return }
         marks.append(at)
         state.bookmarks[path] = marks.sorted()
-        message = "Закладка: \(clock(at))"
+        message = L("Закладка: \(clock(at))")
         save()
     }
 
@@ -766,7 +775,7 @@ final class Player {
 
     func toggleSubtitles() {
         state.subtitles.toggle()
-        say(state.subtitles ? (subtitles.isEmpty ? "Субтитров нет" : "Субтитры включены") : "Субтитры выключены")
+        say(state.subtitles ? (subtitles.isEmpty ? L("Субтитров нет") : L("Субтитры включены")) : L("Субтитры выключены"))
         save()
     }
 
@@ -781,7 +790,7 @@ final class Player {
             DispatchQueue.main.async {
                 guard let self, !mine.on else { return }
                 self.subtitles = list
-                if case .file = s, list.isEmpty { self.message = "В этом файле нет субтитров" }
+                if case .file = s, list.isEmpty { self.message = L("В этом файле нет субтитров") }
                 self.ui.video.refresh()
             }
         }
@@ -796,7 +805,7 @@ final class Player {
 
     func snapshot() {
         guard let shape, let deck = engine.deck, let b = deck.picture(at: position) else {
-            if web != nil { message = "Снимок страницы сервиса сделать нельзя" }
+            if web != nil { message = L("Снимок страницы сервиса сделать нельзя") }
             return
         }
         let folder = state.settings.snapshots.map { URL(fileURLWithPath: $0) }
@@ -807,8 +816,8 @@ final class Player {
         work.async { [weak self] in
             let ok = Self.save(b, shape, turns, folder, base)
             DispatchQueue.main.async {
-                self?.message = ok ? "Снимок кадра в папке «\(folder.lastPathComponent)»" : "Снимок не сохранился, проверьте папку"
-                self?.say(ok ? "Снимок сохранён" : "Снимок не сохранился")
+                self?.message = ok ? L("Снимок кадра в папке «\(folder.lastPathComponent)»") : L("Снимок не сохранился, проверьте папку")
+                self?.say(ok ? L("Снимок сохранён") : L("Снимок не сохранился"))
             }
         }
     }
@@ -840,7 +849,7 @@ final class Player {
         let d = NSOpenPanel()
         d.allowsMultipleSelection = true
         d.canChooseDirectories = true
-        d.message = "Музыка, видео, папки или плейлисты"
+        d.message = L("Музыка, видео, папки или плейлисты")
         if d.runModal() == .OK { add(d.urls.map(\.path)) }
     }
     func pickFolder() {
@@ -855,9 +864,18 @@ final class Player {
         d.allowedContentTypes = types.compactMap { UTType(filenameExtension: $0) }
         return d.runModal() == .OK ? d.url?.path : nil
     }
+    /// Несколько файлов сразу, а если можно, то и папки.
+    static func pickMany(_ types: [UTType], folders: Bool) -> [String] {
+        let d = NSOpenPanel()
+        if !types.isEmpty { d.allowedContentTypes = types }
+        d.canChooseFiles = !folders
+        d.allowsMultipleSelection = true
+        d.canChooseDirectories = folders
+        return d.runModal() == .OK ? d.urls.map(\.path) : []
+    }
     func openList() { if let f = Self.pick(["m3u", "m3u8", "pls"]) { add([f]) } }
     func pickSubtitles() {
-        guard engine.deck != nil, shape != nil else { return message = "Сначала откройте видео" }
+        guard engine.deck != nil, shape != nil else { return message = L("Сначала откройте видео") }
         if let f = Self.pick(subtitleTypes) {
             state.subtitles = true
             loadSubtitles(.file(f))
@@ -865,10 +883,10 @@ final class Player {
     }
     func saveList() {
         let d = NSSavePanel()
-        d.nameFieldStringValue = "Плейлист.m3u8"
+        d.nameFieldStringValue = L("Плейлист.m3u8")
         guard d.runModal() == .OK, let url = d.url else { return }
         let text = writeList(state.playlist.map { ($0, state.title($0), state.duration($0)) })
-        message = (try? text.write(to: url, atomically: true, encoding: .utf8)) != nil ? "Плейлист сохранён" : "Не удалось сохранить плейлист"
+        message = (try? text.write(to: url, atomically: true, encoding: .utf8)) != nil ? L("Плейлист сохранён") : L("Не удалось сохранить плейлист")
         ui.refresh()
     }
 
@@ -900,10 +918,10 @@ final class Player {
             self.sleep = nil
             if playing { toggle() }
             set(calm: false)
-            message = "Таймер сна: пауза"
+            message = L("Таймер сна: пауза")
         }
         // сообщения не висят вечно; ошибка остаётся, пока ничего не играет
-        if !message.isEmpty && now() - since > 6 && (playing || !message.hasPrefix("Не открывается")) && opening == nil { message = "" }
+        if !message.isEmpty && now() - since > 6 && (playing || !stuck) && opening == nil { message = "" }
         if let o = osd, now() - o.since > 1.3 { osd = nil; ui.video.refresh() }
         controlCenter()
         keepAwake()
@@ -919,12 +937,12 @@ final class Player {
         }
         if engine.deck?.failed == true && isLink(path ?? "") {
             stop()
-            message = "Связь прервалась"
+            message = L("Связь прервалась")
         } else if sleepAfterTrack {
             sleepAfterTrack = false
             stop()
             set(calm: false)
-            message = "Таймер сна: пауза"
+            message = L("Таймер сна: пауза")
         } else if !state.settings.autoNext && state.repeat != .one {
             stop()
         } else {
@@ -936,19 +954,19 @@ final class Player {
         guard let web, let path else { return }
         let s = web.status
         duration = s.duration
-        if s.playing && s.known && message != "" && !message.hasPrefix("Не ") { message = "" }
+        if s.playing && s.known && message != "" && !stuck { message = "" }
         if duration > 0 && state.meta[path] == nil { state.meta[path] = Meta(duration: duration) }
         if !s.title.isEmpty && state.titles[path] != s.title {
             state.titles[path] = s.title
             save()
         }
         if s.error == -1 {
-            message = "Сервис не отвечает, проверьте интернет"
+            message = L("Сервис не отвечает, проверьте интернет")
         } else if [101, 150, 152, 153].contains(s.error) {
             // автор не разрешил показ вне сайта: открываем сам сайт
             showWeb(path, asPage: true)
         } else if s.error != 0 {
-            message = "Видео недоступно"
+            message = L("Видео недоступно")
         }
         ui.refresh()
     }
@@ -965,7 +983,7 @@ final class Player {
     private func keepAwake() {
         let want = (playing && hasPicture && ui.video.visible) || ui.visual.keepsScreen
         if want && awake == nil {
-            awake = ProcessInfo.processInfo.beginActivity(options: [.idleDisplaySleepDisabled, .userInitiated], reason: "Идёт видео")
+            awake = ProcessInfo.processInfo.beginActivity(options: [.idleDisplaySleepDisabled, .userInitiated], reason: L("Идёт видео"))
         } else if !want, let a = awake {
             ProcessInfo.processInfo.endActivity(a)
             awake = nil
@@ -1016,46 +1034,46 @@ final class Player {
     // MARK: общие меню
 
     func speedItems() -> [NSMenuItem] {
-        speeds.map { s in Item(s == 1 ? "Обычная" : "\(short(s))×", on: s == speed) { [self] in set(speed: s) } }
+        speeds.map { s in Item(s == 1 ? L("Обычная") : "\(short(s))×", on: s == speed) { [self] in set(speed: s) } }
     }
 
     func videoItems() -> [NSMenuItem] {
-        var out: [NSMenuItem] = [group("Скорость", speedItems())]
+        var out: [NSMenuItem] = [group(L("Скорость"), speedItems())]
         if web == nil {
             if sounds.count > 1 {
-                out.append(group("Звуковая дорожка", sounds.enumerated().map { i, n in Item(n, on: i == engine.track) { [self] in set(track: i) } }))
+                out.append(group(L("Звуковая дорожка"), sounds.enumerated().map { i, n in Item(n, on: i == engine.track) { [self] in set(track: i) } }))
             }
             let on = state.subtitles
             var subs: [NSMenuItem] = [
-                Item("Выключены", on: !on) { [self] in state.subtitles = false; save() },
-                Item("Автоматически", on: on && source == .auto) { [self] in state.subtitles = true; loadSubtitles(.auto) },
+                Item(L("Выключены"), on: !on) { [self] in state.subtitles = false; save() },
+                Item(L("Автоматически"), on: on && source == .auto) { [self] in state.subtitles = true; loadSubtitles(.auto) },
             ]
             subs += inner.enumerated().map { i, n in Item(n, on: on && source == .track(i)) { [self] in state.subtitles = true; loadSubtitles(.track(i)) } }
-            subs.append(Item("Загрузить из файла…") { [self] in pickSubtitles() })
+            subs.append(Item(L("Загрузить из файла…")) { [self] in pickSubtitles() })
             subs.append(.separator())
-            subs.append(Item("Сдвиг: \(String(format: "%+.1f", delay)) с", enabled: false) {})
-            subs.append(Item("Раньше на 0,5 с") { [self] in delay -= 0.5; ui.video.refresh() })
-            subs.append(Item("Позже на 0,5 с") { [self] in delay += 0.5; ui.video.refresh() })
-            if delay != 0 { subs.append(Item("Без сдвига") { [self] in delay = 0; ui.video.refresh() }) }
-            out.append(group("Субтитры", subs))
-            out.append(group("Пропорции", [("Как в файле", nil), ("16:9", 16 / 9.0), ("4:3", 4 / 3.0), ("2.35:1", 2.35)].map { n, v in
+            subs.append(Item(L("Сдвиг: \(String(format: "%+.1f", delay)) с"), enabled: false) {})
+            subs.append(Item(L("Раньше на 0,5 с")) { [self] in delay -= 0.5; ui.video.refresh() })
+            subs.append(Item(L("Позже на 0,5 с")) { [self] in delay += 0.5; ui.video.refresh() })
+            if delay != 0 { subs.append(Item(L("Без сдвига")) { [self] in delay = 0; ui.video.refresh() }) }
+            out.append(group(L("Субтитры"), subs))
+            out.append(group(L("Пропорции"), [(L("Как в файле"), nil), ("16:9", 16 / 9.0), ("4:3", 4 / 3.0), ("2.35:1", 2.35)].map { n, v in
                 Item(n, on: aspect == v) { [self] in aspect = v; ui.video.reshape() }
             }))
             var look: [NSMenuItem] = [
-                Item("Повернуть вправо") { [self] in turn = (turn + 1) % 4; ui.video.reshape() },
-                Item("Отразить", on: mirror) { [self] in mirror.toggle(); ui.video.reshape() },
+                Item(L("Повернуть вправо")) { [self] in turn = (turn + 1) % 4; ui.video.reshape() },
+                Item(L("Отразить"), on: mirror) { [self] in mirror.toggle(); ui.video.reshape() },
                 .separator(),
             ]
-            look += [(1.0, "Обычный размер"), (1.15, "Крупнее на 15%"), (1.33, "Крупнее на треть")].map { v, n in
+            look += [(1.0, L("Обычный размер")), (1.15, L("Крупнее на 15%")), (1.33, L("Крупнее на треть"))].map { v, n in
                 Item(n, on: crop == v) { [self] in crop = v; ui.video.reshape() }
             }
-            out.append(group("Поворот и размер", look))
-            out.append(Item("Снимок кадра") { [self] in snapshot() })
+            out.append(group(L("Поворот и размер"), look))
+            out.append(Item(L("Снимок кадра")) { [self] in snapshot() })
         } else if let path {
-            out.append(Item("Открыть в браузере") { if let u = URL(string: path) { NSWorkspace.shared.open(u) } })
-            out.append(Item("Загрузить заново") { [self] in if let current { play(current) } })
+            out.append(Item(L("Открыть в браузере")) { if let u = URL(string: path) { NSWorkspace.shared.open(u) } })
+            out.append(Item(L("Загрузить заново")) { [self] in if let current { play(current) } })
         }
-        out.append(Item("Держать поверх окон", on: state.onTop) { [self] in togglePin() })
+        out.append(Item(L("Держать поверх окон"), on: state.onTop) { [self] in togglePin() })
         return out
     }
 
@@ -1076,49 +1094,49 @@ final class Player {
 
     func set(spectrum s: Spectrum) {
         state.settings.spectrum = s
-        message = s == .off ? "Спектр убран. Вернуть: кнопка «…», «Показать спектр»" : ""
+        message = s == .off ? L("Спектр убран. Вернуть: кнопка «…», «Показать спектр»") : ""
         ui.applySettings()
     }
 
     func spectrumItems() -> [NSMenuItem] {
         let forms = Spectrum.allCases.filter { $0 != .off }
         return forms.map { f in Item(f.name, on: state.settings.spectrum == f) { [self] in set(spectrum: f) } }
-            + [.separator(), Item("Убрать спектр") { [self] in set(spectrum: .off) }]
+            + [.separator(), Item(L("Убрать спектр")) { [self] in set(spectrum: .off) }]
     }
 
     func moreItems(all: Bool) -> [NSMenuItem] {
         let begun = if case .start = ab { true } else { false }
         var out = [
-            group("Скорость", speedItems()),
-            Item(ab == .off ? "Начало отрезка A-B" : begun ? "Конец отрезка A-B" : "Убрать отрезок A-B", enabled: loaded && duration > 0) { [self] in pressAB() },
-            Item("Поставить закладку", enabled: loaded && duration > 0) { [self] in addBookmark() },
+            group(L("Скорость"), speedItems()),
+            Item(ab == .off ? L("Начало отрезка A-B") : begun ? L("Конец отрезка A-B") : L("Убрать отрезок A-B"), enabled: loaded && duration > 0) { [self] in pressAB() },
+            Item(L("Поставить закладку"), enabled: loaded && duration > 0) { [self] in addBookmark() },
             NSMenuItem.separator(),
         ]
         // на минималистическом виде спектра нет
         if state.settings.kind != .minimal {
-            out += state.settings.spectrum == .off ? [Item("Показать спектр") { [self] in set(spectrum: .blocks) }] : [group("Спектр", spectrumItems())]
+            out += state.settings.spectrum == .off ? [Item(L("Показать спектр")) { [self] in set(spectrum: .blocks) }] : [group(L("Спектр"), spectrumItems())]
         }
         // этого нет на самом плеере
         if all {
             out += [
-                Item("Перемешать", on: state.shuffle) { [self] in toggleShuffle() },
-                group("Повтор", [(Repeat.off, "Выключен"), (.all, "Весь список"), (.one, "Один трек")].map { r, n in Item(n, on: state.repeat == r) { [self] in set(repeat: r) } }),
-                Item("Стоп", enabled: loaded) { [self] in stop() },
+                Item(L("Перемешать"), on: state.shuffle) { [self] in toggleShuffle() },
+                group(L("Повтор"), [(Repeat.off, L("Выключен")), (.all, L("Весь список")), (.one, L("Один трек"))].map { r, n in Item(n, on: state.repeat == r) { [self] in set(repeat: r) } }),
+                Item(L("Стоп"), enabled: loaded) { [self] in stop() },
                 .separator(),
             ]
         }
-        var timer = [Item("Выключен", on: sleep == nil && !sleepAfterTrack) { [self] in set(sleep: nil) }]
-        timer += [15, 30, 45, 60, 90].map { (m: Int) in Item("Через \(m) минут") { [self] in set(sleep: m) } }
-        timer.append(Item("После этого трека", on: sleepAfterTrack) { [self] in set(sleep: nil, afterTrack: true) })
-        let left = sleep.map { ", осталось \(clock($0.timeIntervalSinceNow))" } ?? ""
+        var timer = [Item(L("Выключен"), on: sleep == nil && !sleepAfterTrack) { [self] in set(sleep: nil) }]
+        timer += [15, 30, 45, 60, 90].map { (m: Int) in Item(L("Через \(m) минут")) { [self] in set(sleep: m) } }
+        timer.append(Item(L("После этого трека"), on: sleepAfterTrack) { [self] in set(sleep: nil, afterTrack: true) })
+        let left = sleep.map { L(", осталось \(clock($0.timeIntervalSinceNow))") } ?? ""
         out += [
-            group("Таймер сна\(left)", timer),
-            Item("Фоновые звуки…", on: calming) { [self] in ui.calm.show() },
-            Item("Одинаковая громкость", on: state.leveling, hint: "Тихие треки станут громче, громкие тише") { [self] in state.leveling.toggle(); applyLeveling(); save() },
-            Item("Поверх других окон", on: state.onTop) { [self] in togglePin() },
+            group(L("Таймер сна\(left)"), timer),
+            Item(L("Фоновые звуки…"), on: calming) { [self] in ui.calm.show() },
+            Item(L("Одинаковая громкость"), on: state.leveling, hint: L("Тихие треки станут громче, громкие тише")) { [self] in state.leveling.toggle(); applyLeveling(); save() },
+            Item(L("Поверх других окон"), on: state.onTop) { [self] in togglePin() },
             .separator(),
-            Item("Настройки…") { [self] in ui.settings.show() },
-            Item("Подсказки и клавиши") { [self] in ui.tips.show() },
+            Item(L("Настройки…")) { [self] in ui.settings.show() },
+            Item(L("Подсказки и клавиши")) { [self] in ui.tips.show() },
         ]
         return out
     }

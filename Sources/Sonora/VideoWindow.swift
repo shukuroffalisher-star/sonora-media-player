@@ -48,7 +48,7 @@ final class VideoWindow: Panes {
     init(_ player: Player) {
         cover = VideoView(player)
         bar = WebBar(player)
-        super.init(player, .video, "Видео")
+        super.init(player, .video, L("Видео"))
         window.backgroundColor = .black
         window.appearance = NSAppearance(named: .darkAqua)
         root.addSubview(picture)
@@ -189,7 +189,7 @@ final class VideoWindow: Panes {
     func metrics(_ done: @escaping (String) -> Void) {
         guard #available(macOS 14.4, *) else { return done("") }
         picture.video.sampleBufferRenderer.loadVideoPerformanceMetrics { m in
-            done(m.map { "кадров \($0.totalNumberOfFrames), потеряно \($0.numberOfDroppedFrames), опоздание \($0.totalAccumulatedFrameDelay)" } ?? "видео нет")
+            done(m.map { L("кадров \($0.totalNumberOfFrames), потеряно \($0.numberOfDroppedFrames), опоздание \($0.totalAccumulatedFrameDelay)") } ?? L("видео нет"))
         }
     }
 
@@ -261,8 +261,8 @@ final class VideoWindow: Panes {
     }
 
     func fullButton(_ v: Canvas, _ p: Painter, _ right: CGPoint) -> CGRect {
-        let hint = player.state.settings.fill(full ? "Выйти из полного экрана ({full} или Esc)" : "Видео на весь экран ({full} или двойной щелчок по картинке)")
-        return v.pill(p, right: right, full ? .shrink : .expand, full ? "Свернуть" : "На весь экран", hint) { [unowned self] in player.ui.toggleFull() }
+        let hint = player.state.settings.fill(full ? L("Выйти из полного экрана ({full} или Esc)") : L("Видео на весь экран ({full} или двойной щелчок по картинке)"))
+        return v.pill(p, right: right, full ? .shrink : .expand, full ? L("Свернуть") : L("На весь экран"), hint) { [unowned self] in player.ui.toggleFull() }
     }
 }
 
@@ -277,7 +277,7 @@ private final class WebBar: Canvas {
         owner?.titleBar(self, p, bounds, player.path.map(player.state.title) ?? "", right: 155)
         guard let owner else { return }
         let b = owner.fullButton(self, p, P(bounds.maxX - 8, bounds.midY))
-        roundMenu(p, P(b.minX - 16, bounds.midY), 11, .gear, "Скорость, браузер, поверх окон", label: "Меню видео", menu: { [unowned self] in popup(player.videoItems()) })
+        roundMenu(p, P(b.minX - 16, bounds.midY), 11, .gear, L("Скорость, браузер, поверх окон"), label: L("Меню видео"), menu: { [unowned self] in popup(player.videoItems()) })
     }
 }
 
@@ -355,8 +355,8 @@ final class VideoView: Canvas {
         let y = bottom.minY + 14, l = p.look, whole = player.duration
         let shown = player.seeking ?? at
         let left = p.text(clock(shown), P(14, y), p.digits(11), l.text)
-        let right = p.text(whole > 0 ? player.state.remaining ? "-" + clock(whole - shown) : clock(whole) : "эфир", P(bottom.maxX - 14, y), p.digits(11), l.dim, .right)
-        area(Area(id: "time", rect: right.insetBy(dx: -4, dy: -3), label: "Время", hint: "Щёлкните: длительность или осталось", click: { [unowned self] in player.state.remaining.toggle(); player.save() }))
+        let right = p.text(whole > 0 ? player.state.remaining ? "-" + clock(whole - shown) : clock(whole) : L("эфир"), P(bottom.maxX - 14, y), p.digits(11), l.dim, .right)
+        area(Area(id: "time", rect: right.insetBy(dx: -4, dy: -3), label: L("Время"), hint: L("Щёлкните: длительность или осталось"), click: { [unowned self] in player.state.remaining.toggle(); player.save() }))
         let track = CGRect(left.maxX + 14, y - 2, right.minX - 14, y + 2)
         guard track.width > 20 else { return }
         p.fill(track, 2, l.idle)
@@ -365,7 +365,7 @@ final class VideoView: Canvas {
         let x = track.minX + track.width * CGFloat(min(max(shown / whole, 0), 1))
         p.fill(CGRect(track.minX, track.minY, x, track.maxY), 2, l.accent)
         p.dot(P(x, y), hover("seek") ? 6 : 5, l.text)
-        area(Area(id: "seek", rect: track.insetBy(dx: -6, dy: -9), label: "Позиция", role: .slider, value: "\(clock(shown)) из \(clock(whole))", drag: { [unowned self] phase, at, _ in
+        area(Area(id: "seek", rect: track.insetBy(dx: -6, dy: -9), label: L("Позиция"), role: .slider, value: L("\(clock(shown)) из \(clock(whole))"), drag: { [unowned self] phase, at, _ in
             player.seeking = phase == .ended ? nil : time(at.x)
             if phase == .ended { player.seek(time(at.x)) }
         }, adjust: { [unowned self] d in player.jump(by: d * player.state.settings.step) }))
@@ -401,23 +401,23 @@ final class VideoView: Canvas {
     private func buttons(_ p: Painter, _ bottom: CGRect, _ full: Bool) {
         let y = bottom.maxY - 17, s = player.state.settings
         let on = player.playing
-        round(p, P(20, y), 13, on ? .pause : .play, s.fill(on ? "Пауза ({toggle})" : "Играть ({toggle})")) { [unowned self] in player.toggle() }
-        round(p, P(48, y), 12, .previous, s.fill("Предыдущий ({previous})")) { [unowned self] in player.previous() }
-        round(p, P(74, y), 12, .next, s.fill("Следующий ({next})")) { [unowned self] in player.next(manual: true) }
+        round(p, P(20, y), 13, on ? .pause : .play, s.fill(on ? L("Пауза ({toggle})") : L("Играть ({toggle})"))) { [unowned self] in player.toggle() }
+        round(p, P(48, y), 12, .previous, s.fill(L("Предыдущий ({previous})"))) { [unowned self] in player.previous() }
+        round(p, P(74, y), 12, .next, s.fill(L("Следующий ({next})"))) { [unowned self] in player.next(manual: true) }
         player.ui.volume(self, p, CGRect(92, y - 10, 180, y + 10))
         var x = bottom.maxX - 8
         // в узком окне кнопка со словами остаётся в верхней полосе
         if full { x = owner!.fullButton(self, p, P(x, y)).minX - 4 } else {
-            round(p, P(x - 12, y), 12, .expand, s.fill("Видео на весь экран ({full})"), label: "Весь экран") { [unowned self] in player.ui.toggleFull() }
+            round(p, P(x - 12, y), 12, .expand, s.fill(L("Видео на весь экран ({full})")), label: L("Весь экран")) { [unowned self] in player.ui.toggleFull() }
             x -= 28
         }
-        round(p, P(x - 12, y), 12, .pin, "Поверх других окон (⌘T)", lit: player.state.onTop) { [unowned self] in player.togglePin() }
+        round(p, P(x - 12, y), 12, .pin, L("Поверх других окон (⌘T)"), lit: player.state.onTop) { [unowned self] in player.togglePin() }
         x -= 28
-        round(p, P(x - 12, y), 12, .camera, "Снимок кадра (⇧⌘S)") { [unowned self] in player.snapshot() }
+        round(p, P(x - 12, y), 12, .camera, L("Снимок кадра (⇧⌘S)")) { [unowned self] in player.snapshot() }
         x -= 28
-        roundMenu(p, P(x - 12, y), 12, .gear, "Дорожки, субтитры, скорость, пропорции", label: "Меню видео", menu: { [unowned self] in popup(player.videoItems()) })
+        roundMenu(p, P(x - 12, y), 12, .gear, L("Дорожки, субтитры, скорость, пропорции"), label: L("Меню видео"), menu: { [unowned self] in popup(player.videoItems()) })
         x -= 30
-        pill(p, right: P(x, y), nil, "CC", s.fill("Субтитры: показать или скрыть ({subtitles})"), lit: player.state.subtitles) { [unowned self] in player.toggleSubtitles() }
+        pill(p, right: P(x, y), nil, "CC", s.fill(L("Субтитры: показать или скрыть ({subtitles})")), lit: player.state.subtitles) { [unowned self] in player.toggleSubtitles() }
     }
 
     private func subtitle(_ p: Painter, _ text: String, _ area: CGRect, bars: CGFloat) {

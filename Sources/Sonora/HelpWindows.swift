@@ -2,60 +2,60 @@ import AppKit
 
 /// Подсказки: клавиша или место и что от них будет.
 private let tipsText: [(String, [(String, String)])] = [
-    ("Начать", [
-        ("Мышью", "Перетащите файлы или папку в любое окно Sonora"),
-        ("⌘O", "Выбрать файлы, ⇧⌘O: целую папку"),
-        ("⌘V", "Открыть скопированную ссылку: YouTube, радио, видео"),
-        ("Finder", "Правый щелчок по файлу, «Открыть в программе», Sonora"),
+    (L("Начать"), [
+        (L("Мышью"), L("Перетащите файлы или папку в любое окно Sonora")),
+        ("⌘O", L("Выбрать файлы, ⇧⌘O: целую папку")),
+        ("⌘V", L("Открыть скопированную ссылку: YouTube, радио, видео")),
+        ("Finder", L("Правый щелчок по файлу, «Открыть в программе», Sonora")),
     ]),
-    ("Играть", [
-        ("{toggle}", "Играть или пауза"),
-        ("{back} {forward}", "Назад и вперёд на {step} секунд, с ⇧ в шесть раз дальше"),
-        ("{louder} {quieter}", "Громкость. {mute} выключает звук"),
-        ("{next}, {previous}", "Следующий и предыдущий"),
-        ("{slower} {faster}", "Медленнее и быстрее, голос не искажается"),
-        ("Волна", "Щёлкните в любом месте, чтобы перейти туда"),
-        ("Время", "Щёлкните по цифрам, чтобы видеть, сколько осталось"),
-        ("Отрезок A-B", "В кнопке «…»: первый раз начало, второй раз конец"),
-        ("Закладка", "В кнопке «…». Правый щелчок по метке удаляет её"),
+    (L("Играть"), [
+        ("{toggle}", L("Играть или пауза")),
+        ("{back} {forward}", L("Назад и вперёд на {step} секунд, с ⇧ в шесть раз дальше")),
+        ("{louder} {quieter}", L("Громкость. {mute} выключает звук")),
+        ("{next}, {previous}", L("Следующий и предыдущий")),
+        ("{slower} {faster}", L("Медленнее и быстрее, голос не искажается")),
+        (L("Волна"), L("Щёлкните в любом месте, чтобы перейти туда")),
+        (L("Время"), L("Щёлкните по цифрам, чтобы видеть, сколько осталось")),
+        (L("Отрезок A-B"), L("В кнопке «…»: первый раз начало, второй раз конец")),
+        (L("Закладка"), L("В кнопке «…». Правый щелчок по метке удаляет её")),
     ]),
-    ("Видео", [
-        ("{full}", "На весь экран. Или двойной щелчок по картинке, Esc возвращает"),
-        ("{subtitles}", "Показать или скрыть субтитры"),
-        ("Правый щелчок", "Звуковая дорожка, субтитры, скорость, пропорции"),
-        ("⇧⌘S", "Снимок кадра. Папка выбирается в настройках"),
-        ("⌘T", "Держать окна поверх других"),
+    (L("Видео"), [
+        ("{full}", L("На весь экран. Или двойной щелчок по картинке, Esc возвращает")),
+        ("{subtitles}", L("Показать или скрыть субтитры")),
+        (L("Правый щелчок"), L("Звуковая дорожка, субтитры, скорость, пропорции")),
+        ("⇧⌘S", L("Снимок кадра. Папка выбирается в настройках")),
+        ("⌘T", L("Держать окна поверх других")),
     ]),
-    ("Плейлист", [
-        ("Двойной щелчок", "Включить трек. Enter делает то же с выделенным"),
-        ("Мышью", "Тащите строки, чтобы поменять порядок"),
-        ("⌘ и ⇧", "С щелчком выделяют несколько. ⌘A выделяет всё"),
-        ("Delete", "Убрать выделенное. ⌘Z вернёт"),
-        ("⌘F", "Поиск"),
-        ("Правый щелчок", "«Играть следующим» ставит трек в очередь"),
-        ("Список", "Сортировка, сохранение и открытие плейлистов"),
+    (L("Плейлист"), [
+        (L("Двойной щелчок"), L("Включить трек. Enter делает то же с выделенным")),
+        (L("Мышью"), L("Тащите строки, чтобы поменять порядок")),
+        (L("⌘ и ⇧"), L("С щелчком выделяют несколько. ⌘A выделяет всё")),
+        ("Delete", L("Убрать выделенное. ⌘Z вернёт")),
+        ("⌘F", L("Поиск")),
+        (L("Правый щелчок"), L("«Играть следующим» ставит трек в очередь")),
+        (L("Список"), L("Сортировка, сохранение и открытие плейлистов")),
     ]),
-    ("Окна", [
-        ("Прилипание", "Поднесите плейлист к низу плеера, а видео к верху"),
-        ("Двойной щелчок", "По заголовку окна отрывает его или возвращает"),
-        ("⌘1 ⌘2 ⌘3", "Плейлист, эквалайзер, видео"),
+    (L("Окна"), [
+        (L("Прилипание"), L("Поднесите плейлист к низу плеера, а видео к верху")),
+        (L("Двойной щелчок"), L("По заголовку окна отрывает его или возвращает")),
+        ("⌘1 ⌘2 ⌘3", L("Плейлист, эквалайзер, видео")),
     ]),
-    ("Ещё", [
-        ("⌘,", "Настройки: три вида, размер, цвета, свои клавиши"),
-        ("{visual}, ⌘4", "Визуализация: восемь картинок"),
-        ("⌘5", "Ambient mode: тёмные спокойные сцены под музыку"),
-        ("⌘6", "Фоновые звуки: дождь, прибой, огонь, тихая музыка"),
-        ("⌘+ ⌘-", "Весь плеер крупнее или мельче"),
-        ("Спектр", "Щелчок меняет форму, правый щелчок убирает. Вернуть: кнопка «…»"),
-        ("Кнопка «…»", "Скорость, отрезок, закладка, спектр, таймер сна, громкость"),
-        ("Эквалайзер", "Двойной щелчок по ползунку возвращает его в ноль"),
+    (L("Ещё"), [
+        ("⌘,", L("Настройки: три вида, размер, цвета, свои клавиши")),
+        ("{visual}, ⌘4", L("Визуализация: восемь картинок")),
+        ("⌘5", L("Ambient mode: видео, фотографии и заставки Apple под музыку")),
+        ("⌘6", L("Фоновые звуки: дождь, прибой, космос, хор, всего 25")),
+        ("⌘+ ⌘-", L("Весь плеер крупнее или мельче")),
+        (L("Спектр"), L("Щелчок меняет форму, правый щелчок убирает. Вернуть: кнопка «…»")),
+        (L("Кнопка «…»"), L("Скорость, отрезок, закладка, спектр, таймер сна, громкость")),
+        (L("Эквалайзер"), L("Двойной щелчок по ползунку возвращает его в ноль")),
     ]),
 ]
 
 final class TipsWindow: SideWindow {
     private let root = Flipped()
     init(_ player: Player) {
-        super.init(player, "Подсказки", NSSize(width: 470, height: 480), least: NSSize(width: 380, height: 260))
+        super.init(player, L("Подсказки"), NSSize(width: 470, height: 480), least: NSSize(width: 380, height: 260))
         window.contentView = root
     }
     // клавиши могли переназначить
@@ -71,8 +71,8 @@ final class TipsWindow: SideWindow {
     private func build() {
         root.subviews.forEach { $0.removeFromSuperview() }
         let l = look, s = player.state.settings, p = Page(l, spacing: 5)
-        p.title("Что умеет Sonora", 17)
-        p.note("Наведите мышь на любую кнопку: появится подсказка и клавиша.")
+        p.title(L("Что умеет Sonora"), 17)
+        p.note(L("Наведите мышь на любую кнопку: появится подсказка и клавиша."))
         for (title, rows) in tipsText {
             p.space(18)
             p.wide(Page.label(title, .systemFont(ofSize: 13, weight: .semibold), l.accent))
@@ -96,7 +96,7 @@ final class TipsWindow: SideWindow {
 final class AboutWindow: SideWindow {
     private let root = Flipped()
     init(_ player: Player) {
-        super.init(player, "О программе", NSSize(width: 440, height: 480), least: NSSize(width: 380, height: 280))
+        super.init(player, L("О программе"), NSSize(width: 440, height: 480), least: NSSize(width: 380, height: 280))
         window.contentView = root
     }
     override func restyle() {
@@ -127,7 +127,7 @@ final class AboutWindow: SideWindow {
         disc.look = l
         disc.widthAnchor.constraint(equalToConstant: 72).isActive = true
         disc.heightAnchor.constraint(equalToConstant: 72).isActive = true
-        let name = NSStackView(views: [Page.label("Sonora Media Player", .systemFont(ofSize: 19, weight: .semibold), l.text), Page.label("Версия \(Updater.version)", .systemFont(ofSize: 13), l.dim)])
+        let name = NSStackView(views: [Page.label("Sonora Media Player", .systemFont(ofSize: 19, weight: .semibold), l.text), Page.label(L("Версия \(Updater.version)"), .systemFont(ofSize: 13), l.dim)])
         name.orientation = .vertical
         name.alignment = .leading
         let head = NSStackView(views: [disc, name])
@@ -135,13 +135,13 @@ final class AboutWindow: SideWindow {
         p.add(head)
         p.space(14)
         if let tune = Self.tune {
-            p.add(Push.make("Включить мелодию Sonora") { [unowned self] in player.open([tune]) })
+            p.add(Push.make(L("Включить мелодию Sonora")) { [unowned self] in player.open([tune]) })
         }
         updateRows(player, p)
         for line in (Self.resource("CHANGELOG", "md") ?? "").split(separator: "\n") {
             if line.hasPrefix("## ") {
                 p.space(16)
-                p.title("Версия \(line.dropFirst(3))", 15)
+                p.title(L("Версия \(line.dropFirst(3))"), 15)
             } else if line.hasPrefix("- ") {
                 let dot = Page.label("•", .systemFont(ofSize: 12), l.accent)
                 dot.widthAnchor.constraint(equalToConstant: 8).isActive = true
@@ -152,14 +152,14 @@ final class AboutWindow: SideWindow {
             }
         }
         for (title, text) in [
-            ("Ссылки", "YouTube, Vimeo, Twitch и другие сервисы играют в их собственном плеере. Эквалайзер и спектр действуют на файлы и прямые ссылки."),
-            ("Видео и редкие форматы", "Работают через FFmpeg (лицензия LGPL 2.1) и dav1d (BSD). Исходный код и способ сборки лежат на GitHub, лицензии внутри приложения."),
+            (L("Ссылки"), L("YouTube, Vimeo, Twitch и другие сервисы играют в их собственном плеере. Эквалайзер и спектр действуют на файлы и прямые ссылки.")),
+            (L("Видео и редкие форматы"), L("Работают через FFmpeg (лицензия LGPL 2.1) и dav1d (BSD). Исходный код и способ сборки лежат на GitHub, лицензии внутри приложения.")),
         ] {
             p.space(16)
             p.title(title, 15)
             p.note(text)
         }
-        if let f = Bundle.main.url(forResource: "Licenses", withExtension: "txt") { p.add(Push.make("Лицензии") { NSWorkspace.shared.open(f) }) }
+        if let f = Bundle.main.url(forResource: "Licenses", withExtension: "txt") { p.add(Push.make(L("Лицензии")) { NSWorkspace.shared.open(f) }) }
         let v = scrolling(p, insets: NSEdgeInsets(top: 8, left: 20, bottom: 18, right: 20))
         v.frame = NSRect(x: 0, y: 34, width: root.bounds.width, height: root.bounds.height - 34)
         v.autoresizingMask = [.width, .height]

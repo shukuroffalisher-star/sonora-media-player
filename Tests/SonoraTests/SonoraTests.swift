@@ -187,9 +187,15 @@ private let home: URL = {
         #expect(calmSets.allSatisfy { s in calmBeats.contains { $0.hz == s.beat } } && calmTones.contains(CalmMix().tone))
         // чужие числа в файле ничего не ломают
         let s = try #require(State.read(Data(#"{"calm":{"volumes":[5,1],"volume":-3,"beat":900,"tone":1}}"#.utf8)))
-        #expect(s.calm.volumes == calmSets[0].volumes && s.calm.volume == 0 && s.calm.beat == 40 && s.calm.tone == 60)
+        #expect(s.calm.volumes == [1, 1] + [Double](repeating: 0, count: calmNames.count - 2) && s.calm.volume == 0 && s.calm.beat == 40 && s.calm.tone == 60)
+        #expect(Set(calmGroups.flatMap(\.sounds)) == Set(calmNames.indices) && calmGroups.flatMap(\.sounds).count == calmNames.count)
+        // восемь звуков прошлой версии остаются как были, новые молчат
+        let old = try #require(State.read(Data(#"{"calm":{"volumes":[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8],"volume":0.5,"beat":6,"tone":432}}"#.utf8)))
+        #expect(old.calm.volumes.prefix(8) == [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8] && old.calm.volumes.dropFirst(8).allSatisfy { $0 == 0 } && old.calm.shape == calmShape)
+        #expect((0..<200).allSatisfy { _ in let v = CalmWindow.surprise(); return v.count == calmNames.count && (2...4).contains(v.filter { $0 > 0 }.count) })
         var mine = State()
         mine.calm.volumes[3] = 0.25
+        mine.calm.own = [.init(name: "Мой", volumes: mine.calm.volumes, beat: 6, tone: 528, shape: [0.1, 0.9, 0.5, 1])]
         #expect(State.read(try mine.json())?.calm == mine.calm)
     }
     @Test func calmSounds() {
@@ -205,7 +211,8 @@ private let home: URL = {
         for i in calmNames.indices {
             mix.volumes = calmNames.indices.map { $0 == i ? 1 : 0 }
             source.set(mix)
-            #expect(loud(6) > 0.01, "\(calmNames[i])")
+            // капли и колокольчики звучат не каждую секунду
+            #expect((0..<8).contains { _ in loud(1) > 0.01 }, "\(calmNames[i])")
         }
         mix.volumes = calmNames.map { _ in 1 }
         mix.volume = 1
@@ -269,6 +276,83 @@ private let home: URL = {
         for bad in ["../x.mp4", "/etc/x", ".hidden", ""] { #expect(Scene.parse(json(bad))?.isEmpty == true, "\(bad)") }
         #expect(Scene.parse(Data("<html>".utf8)) == nil)
         #expect(heightFor("Apple M1") == 1440 && heightFor("Apple M4 Pro") == 2160 && heightFor("Intel") == 1080)
+    }
+}
+
+@Suite struct Speech {
+    static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Languages").standardized
+    static func table(_ code: String) throws -> [String: String] {
+        try JSONDecoder().decode([String: String].self, from: Data(contentsOf: folder.appendingPathComponent(code + ".json")))
+    }
+    static func holes(_ s: String) -> [String] { s.matches(of: #/\{\w+\}/#).map { String($0.output) }.sorted() }
+
+    /// Ни один язык не отстаёт: те же тексты, те же вставки.
+    @Test func everyLanguageIsComplete() throws {
+        let english = try Self.table("en")
+        #expect(english.count > 700 && Words.all.count == 18)
+        for (code, _) in Words.all where code != "ru" {
+            let t = try Self.table(code)
+            #expect(Set(t.keys) == Set(english.keys), "\(code)")
+            for (key, text) in t { #expect(!text.isEmpty && Self.holes(key) == Self.holes(text), "\(code): \(key)") }
+        }
+    }
+    /// Каждый текст из программы переведён.
+    @Test func everyTextIsTranslated() throws {
+        let english = try Self.table("en"), code = Self.folder.appendingPathComponent("../Sources/Sonora").standardized
+        var seen = 0
+        for f in try FileManager.default.contentsOfDirectory(at: code, includingPropertiesForKeys: nil) where f.pathExtension == "swift" {
+            for m in try String(contentsOf: f, encoding: .utf8).matches(of: #/\bL\("([^"\\]+)"\)/#.wordBoundaryKind(.simple)) {
+                seen += 1
+                #expect(english[String(m.output.1)] != nil, "\(f.lastPathComponent): \(m.output.1)")
+            }
+        }
+        #expect(seen > 300)
+    }
+    @Test func inserts() {
+        let (n, name) = (7, "a{1}b")
+        let p: Phrase = "Скачать \(n) из \(name)"
+        #expect(p.key == "Скачать {1} из {2}" && p.text([:]) == "Скачать 7 из a{1}b")
+        #expect(p.text([p.key: "{2}: {1} {нет}"]) == "a{1}b: 7 {нет}")
+    }
+    @Test func choosing() {
+        #expect(Words.choose("ja", ["de-DE"]) == "ja" && Words.choose("", ["de-DE", "en"]) == "de")
+        #expect(Words.choose("", ["sv-SE", "pt-BR"]) == "pt" && Words.choose("", ["sv"]) == "en" && Words.choose("", ["zh-Hans-CN"]) == "zh")
+    }
+}
+
+@Suite struct Pictures {
+    let box = URL(fileURLWithPath: realpath(NSTemporaryDirectory(), nil).map { String(cString: $0) } ?? "/tmp").appendingPathComponent("sonora-pictures-\(UUID().uuidString)")
+    func put(_ name: String, _ text: String = "x") throws -> URL {
+        let u = box.appendingPathComponent(name)
+        try FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: u)
+        return u
+    }
+    /// Папка берётся вместе с вложенными, по порядку, без повторов и чужих файлов.
+    @Test func ownPhotos() throws {
+        defer { try? FileManager.default.removeItem(at: box) }
+        let ten = try put("a10.jpg"), two = try put("a2.JPG"), deep = try put("b/c.heic")
+        _ = try put("note.txt"); _ = try put(".hidden.jpg")
+        let got = AlbumView.photos([box.path, two.path, "/no/such/file.jpg"])
+        #expect(got == [two.path, ten.path, deep.path])
+    }
+    /// Скачанная заставка появляется в списке, недокачанная нет.
+    @Test func appleFilms() throws {
+        defer { try? FileManager.default.removeItem(at: box) }
+        let ids = (0..<3).map { _ in UUID().uuidString }
+        let list = ids.map { #"{"id":"\#($0)","accessibilityLabel":"Film \#($0.prefix(4))"}"# }.joined(separator: ",")
+        _ = try put("manifest/entries.json", #"{"assets":[\#(list),{"id":"../../x","accessibilityLabel":"bad"}]}"#)
+        _ = try put("videos/\(ids[0]).mov"); _ = try put("videos/\(ids[1]).mov", "")
+        #expect(Aerials.films(in: box, language: "ru").map(\.id) == [Aerials.mark + ids[0]])
+        _ = try put("videos/\(ids[2]).mov")
+        #expect(Set(Aerials.films(in: box, language: "ja").map(\.id)) == [Aerials.mark + ids[0], Aerials.mark + ids[2]])
+        #expect(Aerials.films(in: box.appendingPathComponent("none")).isEmpty)
+    }
+    @Test func albums() throws {
+        func album(_ photo: String) -> Data { Data(#"[{"id":"woods","title":"Лес","names":{"en":"Forest"},"videos":[],"photos":[{"name":"\#(photo)","size":1,"sha256":""}]}]"#.utf8) }
+        let s = try #require(Scene.parse(album("photo-1.jpg"))?.first)
+        #expect(s.album && s.name("ru") == "Лес" && s.name("en") == "Forest" && s.photoFiles.isEmpty && s.missing(0).count == 1)
+        #expect(Scene.parse(album("../1.jpg"))?.isEmpty == true)
     }
 }
 

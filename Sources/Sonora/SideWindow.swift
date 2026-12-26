@@ -142,7 +142,7 @@ final class Well: NSColorWell {
         w.run = run
         w.target = w
         w.action = #selector(go)
-        w.toolTip = "Любой свой цвет"
+        w.toolTip = L("Любой свой цвет")
         w.widthAnchor.constraint(equalToConstant: 38).isActive = true
         w.heightAnchor.constraint(equalToConstant: 22).isActive = true
         return w
@@ -188,6 +188,10 @@ final class Page: NSStackView {
     func row(_ name: String, _ views: [NSView], left: CGFloat = 118) {
         let l = NSTextField(labelWithString: name)
         l.textColor = look.dim
+        // на некоторых языках подпись длиннее: она станет чуть мельче
+        let long = l.intrinsicContentSize.width
+        if long > left { (l.font, l.toolTip) = (.systemFont(ofSize: NSFont.systemFontSize * max(left / long * 0.98, 0.78)), name) }
+        l.lineBreakMode = .byTruncatingTail
         l.widthAnchor.constraint(equalToConstant: left).isActive = true
         let r = NSStackView(views: [l] + views)
         r.spacing = 8
@@ -231,7 +235,7 @@ final class EqualizerWindow: SideWindow {
     private let view: EqualizerView
     init(_ player: Player) {
         view = EqualizerView(player)
-        super.init(player, "Эквалайзер", NSSize(width: 460, height: 250), least: NSSize(width: 400, height: 220))
+        super.init(player, L("Эквалайзер"), NSSize(width: 460, height: 250), least: NSSize(width: 400, height: 220))
         window.contentView = view
     }
     override func restyle() {
@@ -258,20 +262,20 @@ private final class EqualizerView: Canvas {
         let l = p.look
         p.backdrop(bounds, 0, 0)
         let e = player.state.equalizer, y: CGFloat = 44
-        let name = presets.first { $0.bands == e.bands }?.name ?? "Свои настройки"
-        let on = pill(p, right: P(12 + 84, y), nil, e.on ? "Включён" : "Выключен", "Включить или выключить", lit: e.on, height: 24) { [unowned self] () -> Void in
+        let name = presets.first { $0.bands == e.bands }?.name ?? L("Свои настройки")
+        let on = pill(p, right: P(12 + 84, y), nil, e.on ? L("Включён") : L("Выключен"), L("Включить или выключить"), lit: e.on, height: 24) { [unowned self] () -> Void in
             var e = e
             e.on.toggle()
             set(e)
         }
         let w = (name as NSString).size(withAttributes: [.font: p.regular(11.5)]).width + 16
-        pillMenu(p, right: P(on.maxX + 8 + w, y), nil, name, "Готовые настройки", bold: false, height: 24, menu: { [unowned self] in
+        pillMenu(p, right: P(on.maxX + 8 + w, y), nil, name, L("Готовые настройки"), bold: false, height: 24, menu: { [unowned self] in
             popup(presets.map { n, bands in Item(n, on: n == name) { [unowned self] in
                 // запас, чтобы поднятые полосы не упирались в предел
                 set(Equalizer(on: true, pre: -(bands.max() ?? 0) / 2, bands: bands))
             } })
         })
-        pill(p, right: P(bounds.maxX - 12, y), nil, "Сбросить", "Все ползунки в ноль", bold: false, height: 24) { [unowned self] in set(Equalizer(on: e.on)) }
+        pill(p, right: P(bounds.maxX - 12, y), nil, L("Сбросить"), L("Все ползунки в ноль"), bold: false, height: 24) { [unowned self] in set(Equalizer(on: e.on)) }
 
         let card = CGRect(12, 64, bounds.maxX - 12, bounds.maxY - 12)
         p.fill(card, 8, l.display)
@@ -280,7 +284,7 @@ private final class EqualizerView: Canvas {
         for db in [-1.0, -0.5, 0, 0.5, 1] as [CGFloat] {
             p.fill(CGRect(rail.minX + 34, rail.midY - db * rail.height / 2 - 0.5, rail.maxX + 14, rail.midY - db * rail.height / 2 + 0.5), 0, db == 0 ? l.idle : l.edge)
         }
-        let labels = ["Общий", "31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"]
+        let labels = [L("Общий"), "31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"]
         let step = (rail.width - 52) / 9
         for (i, label) in labels.enumerated() {
             let value = i == 0 ? e.pre : e.bands[i - 1], id = "band \(i)"
@@ -294,7 +298,7 @@ private final class EqualizerView: Canvas {
             }
             let shown = value == 0 ? "0" : (value > 0 ? "+" : "") + short(value)
             var started: CGPoint?
-            area(Area(id: id, rect: CGRect(x: x - 14, y: rail.minY - 10, width: 28, height: rail.height + 20), label: label, hint: "Двойной щелчок возвращает в ноль",
+            area(Area(id: id, rect: CGRect(x: x - 14, y: rail.minY - 10, width: 28, height: rail.height + 20), label: label, hint: L("Двойной щелчок возвращает в ноль"),
                       role: .slider, value: shown, double: { put(0, true) }, drag: { phase, at, _ in
                 if phase == .began { started = at }
                 // лёгкий щелчок по ручке ничего не сдвигает

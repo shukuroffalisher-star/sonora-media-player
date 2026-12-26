@@ -22,7 +22,7 @@ final class PlayerView: Canvas {
 
     private var now: Now {
         let path = player.path
-        let empty = "Перетащите сюда музыку или видео"
+        let empty = L("Перетащите сюда музыку или видео")
         var details = s.kind == .minimal ? empty : ""
         if let path, let i = player.current {
             let meta = player.state.meta[path]
@@ -30,12 +30,12 @@ final class PlayerView: Canvas {
             let by = !radio.isEmpty ? radio : meta?.by ?? (isLink(path) ? linkHost(path) : ending(path).uppercased())
             // в других видах скорость видна отдельной кнопкой
             let fast = player.speed == 1 || s.kind != .minimal ? "" : ", \(short(player.speed))×"
-            details = "\(by)\(fast), \(i + 1) из \(player.state.playlist.count)"
+            details = L("\(by)\(fast), \(i + 1) из \(player.state.playlist.count)")
         }
         let notice = !player.message.isEmpty
         let at = player.position
         return Now(loaded: player.loaded, position: at, shown: player.seeking ?? at, duration: player.loaded ? player.duration : 0,
-                   name: path.map(player.state.title) ?? "Ничего не играет", details: notice && s.kind == .minimal ? player.message : details,
+                   name: path.map(player.state.title) ?? L("Ничего не играет"), details: notice && s.kind == .minimal ? player.message : details,
                    message: notice ? player.message : empty, notice: notice)
     }
 
@@ -75,14 +75,14 @@ final class PlayerView: Canvas {
             round(p, P(x, y), r, icon, hint, lit: lit, click)
             x -= step
         }
-        button(.list, "Плейлист (⌘1)", ui.list.open) { ui.list.toggle() }
-        if player.hasPicture { button(.film, "Окно видео (⌘3)", ui.video.open) { ui.video.toggle() } }
-        button(.moon, "Ambient mode: тёмные спокойные сцены под музыку (⌘5)", ui.visual.open && ui.visual.ambient) { ui.visual.toggle(ambient: true) }
-        button(.spark, "Визуализация музыки (⌘4)", ui.visual.open && !ui.visual.ambient) { ui.visual.toggle(ambient: false) }
-        button(.sliders, "Эквалайзер: басы и высокие частоты (⌘2)", player.state.equalizer.on) { ui.equalizer.toggle() }
+        button(.list, L("Плейлист (⌘1)"), ui.list.open) { ui.list.toggle() }
+        if player.hasPicture { button(.film, L("Окно видео (⌘3)"), ui.video.open) { ui.video.toggle() } }
+        button(.moon, L("Ambient mode: тёмные спокойные сцены под музыку (⌘5)"), ui.visual.open && ui.visual.ambient) { ui.visual.toggle(ambient: true) }
+        button(.spark, L("Визуализация музыки (⌘4)"), ui.visual.open && !ui.visual.ambient) { ui.visual.toggle(ambient: false) }
+        button(.sliders, L("Эквалайзер: басы и высокие частоты (⌘2)"), player.state.equalizer.on) { ui.equalizer.toggle() }
         let fresh = player.updater.fresh
         let gear = P(x, y)
-        button(.gear, fresh ? "Настройки. Вышла новая версия" : "Настройки: вид, размер, клавиши (⌘,)", false) { fresh ? ui.settings.show(page: SettingsWindow.pages.count - 1) : ui.settings.toggle() }
+        button(.gear, fresh ? L("Настройки. Вышла новая версия") : L("Настройки: вид, размер, клавиши (⌘,)"), false) { fresh ? ui.settings.show(page: SettingsWindow.pages.count - 1) : ui.settings.toggle() }
         if fresh { p.dot(gear + P(7, -7), 3, p.look.accent) }
         return x + step - r
     }
@@ -103,7 +103,7 @@ final class PlayerView: Canvas {
         if p.look.spectrum != .off {
             let bars = CGRect(right - 74, inner.minY, right, disc.maxY)
             p.analyzer(bars, player.meter)
-            area(Area(id: "bars", rect: bars, label: "Спектр", hint: "Спектр. Щелчок меняет форму, правый щелчок убирает", click: { [unowned self] in
+            area(Area(id: "bars", rect: bars, label: L("Спектр"), hint: L("Спектр. Щелчок меняет форму, правый щелчок убирает"), click: { [unowned self] in
                 player.set(spectrum: s.spectrum.next)
             }, menu: { [unowned self] in popup(player.spectrumItems()) }))
             width -= 82
@@ -130,7 +130,7 @@ final class PlayerView: Canvas {
         let disc = CGRect(x: row.minX, y: row.minY, width: 40, height: 40)
         cover(p, disc, n)
         let y = disc.midY
-        roundMenu(p, P(row.maxX - 10, y), 11, .sliders, "Повтор, скорость, таймер сна и другое", label: "Ещё", menu: { [unowned self] in popup(player.moreItems(all: true)) })
+        roundMenu(p, P(row.maxX - 10, y), 11, .sliders, L("Повтор, скорость, таймер сна и другое"), label: L("Ещё"), menu: { [unowned self] in popup(player.moreItems(all: true)) })
         let sound = CGRect(row.maxX - 104, y - 10, row.maxX - 28, y + 10)
         volume(p, sound)
         let play = P(sound.minX - 44, y)
@@ -142,7 +142,7 @@ final class PlayerView: Canvas {
         let line = row.maxY + 13, dim = p.look.dim
         let left = p.text(clock(n.shown), P(row.minX, line), p.digits(10), dim)
         let rest = player.state.remaining && n.duration > 0
-        let whole = rest ? "-" + clock(n.duration - n.shown) : n.loaded && n.duration <= 0 && !player.busy ? "эфир" : clock(n.duration)
+        let whole = rest ? "-" + clock(n.duration - n.shown) : n.loaded && n.duration <= 0 && !player.busy ? L("эфир") : clock(n.duration)
         let right = p.text(whole, P(row.maxX, line), p.digits(10), dim, .right)
         flip(right)
         wave(p, CGRect(left.maxX + 9, line - 8, right.minX - 9, line + 8), n)
@@ -162,7 +162,7 @@ final class PlayerView: Canvas {
     }
 
     private func flip(_ r: CGRect) {
-        area(Area(id: "time", rect: r.insetBy(dx: -4, dy: -4), label: "Время", hint: "Щёлкните: прошло или осталось", click: { [unowned self] in
+        area(Area(id: "time", rect: r.insetBy(dx: -4, dy: -4), label: L("Время"), hint: L("Щёлкните: прошло или осталось"), click: { [unowned self] in
             player.state.remaining.toggle()
             player.save()
         }))
@@ -177,7 +177,7 @@ final class PlayerView: Canvas {
         let r = p.text(text, right, p.digits(text.count > 5 ? size * 0.82 : size), color, .right)
         flip(r)
         if n.loaded {
-            let whole = n.duration > 0 ? "из \(clock(n.duration))" : player.busy ? "жду…" : player.web == nil || player.web!.status.live ? "эфир" : ""
+            let whole = n.duration > 0 ? L("из \(clock(n.duration))") : player.busy ? L("жду…") : player.web == nil || player.web!.status.live ? L("эфир") : ""
             p.text(whole, P(right.x, right.y + size * 0.95), p.regular(10.5), p.look.dim, .right)
         }
         return r
@@ -199,12 +199,12 @@ final class PlayerView: Canvas {
 
     private func playButton(_ p: Painter, _ c: CGPoint, _ r: CGFloat, primary: Bool) {
         let on = player.playing
-        round(p, c, r, on ? .pause : .play, s.fill(on ? "Пауза ({toggle})" : "Играть ({toggle})"), primary: primary) { [unowned self] in player.toggle() }
+        round(p, c, r, on ? .pause : .play, s.fill(on ? L("Пауза ({toggle})") : L("Играть ({toggle})")), primary: primary) { [unowned self] in player.toggle() }
     }
 
     private func skips(_ p: Painter, _ a: CGPoint, _ b: CGPoint, _ r: CGFloat) {
-        round(p, a, r, .previous, s.fill("Предыдущий ({previous})")) { [unowned self] in player.previous() }
-        round(p, b, r, .next, s.fill("Следующий ({next})")) { [unowned self] in player.next(manual: true) }
+        round(p, a, r, .previous, s.fill(L("Предыдущий ({previous})"))) { [unowned self] in player.previous() }
+        round(p, b, r, .next, s.fill(L("Следующий ({next})"))) { [unowned self] in player.next(manual: true) }
     }
 
     private func volume(_ p: Painter, _ r: CGRect) {
@@ -218,16 +218,16 @@ final class PlayerView: Canvas {
         if let play { playButton(p, c, play, primary: true) }
         let near: CGFloat = play == nil ? 14 : 34, far = near + 26
         skips(p, at(-near), at(near), 13)
-        round(p, at(-far), 11, .stop, "Стоп (⌘.)") { [unowned self] in player.stop() }
+        round(p, at(-far), 11, .stop, L("Стоп (⌘.)")) { [unowned self] in player.stop() }
         let r = player.state.repeat
         let hint = switch r {
-        case .off: "Повтор выключен. Щёлкните: повторять весь список"
-        case .all: "Повторяется весь список. Щёлкните: только один трек"
-        case .one: "Повторяется один трек. Щёлкните: выключить повтор"
+        case .off: L("Повтор выключен. Щёлкните: повторять весь список")
+        case .all: L("Повторяется весь список. Щёлкните: только один трек")
+        case .one: L("Повторяется один трек. Щёлкните: выключить повтор")
         }
         round(p, at(far), 11, r == .one ? .repeatOne : .repeatAll, hint, lit: r != .off) { [unowned self] in player.nextRepeat() }
         let mix = player.state.shuffle
-        round(p, at(-far - 24), 11, .shuffle, mix ? "Треки идут вперемешку. Щёлкните: по порядку" : "Играть вперемешку, без повторов", lit: mix, label: "Перемешать") { [unowned self] in player.toggleShuffle() }
+        round(p, at(-far - 24), 11, .shuffle, mix ? L("Треки идут вперемешку. Щёлкните: по порядку") : L("Играть вперемешку, без повторов"), lit: mix, label: L("Перемешать")) { [unowned self] in player.toggleShuffle() }
         small(p, CGRect(row.minX, row.minY, c.x - far - 38, row.maxY))
         volume(p, CGRect(max(row.maxX - 140, c.x + far + 16), c.y - 10, row.maxX - 5, c.y + 10))
     }
@@ -243,19 +243,19 @@ final class PlayerView: Canvas {
             p.fill(box, l.kind == .future ? 3 : 6, fill ?? (over ? l.hover : l.raised))
             if l.kind == .future && fill == nil { p.outline(box, 3, l.edge) }
             p.text(text, box.mid, bold ? p.bold(10.5) : p.regular(11), ink ?? l.text, .center)
-            area(Area(id: id, rect: box, label: id == "more" ? "Ещё" : text, hint: hint, click: click, menu: menu, opens: menu != nil))
+            area(Area(id: id, rect: box, label: id == "more" ? L("Ещё") : text, hint: hint, click: click, menu: menu, opens: menu != nil))
             x += w + 3
         }
         let sleeping = player.sleep != nil || player.sleepAfterTrack
-        let rest = player.sleep.map { "Музыка выключится через \(clock($0.timeIntervalSinceNow))" } ?? (sleeping ? "Музыка выключится после этого трека" : "Скорость, отрезок A-B, закладка, таймер сна и другое")
+        let rest = player.sleep.map { L("Музыка выключится через \(clock($0.timeIntervalSinceNow))") } ?? (sleeping ? L("Музыка выключится после этого трека") : L("Скорость, отрезок A-B, закладка, таймер сна и другое"))
         button("more", "…", 26, rest, ink: sleeping ? l.accent : nil, menu: { [unowned self] in popup(player.moreItems(all: false)) })
         if player.ab != .off {
             let begun = if case .start = player.ab { true } else { false }
-            button("ab", begun ? "A-…" : "A-B", 32, begun ? "Теперь нажмите в конце отрезка" : "Убрать повтор отрезка", fill: l.accent, ink: l.onAccent, bold: true, { [unowned self] in player.pressAB() })
+            button("ab", begun ? "A-…" : "A-B", 32, begun ? L("Теперь нажмите в конце отрезка") : L("Убрать повтор отрезка"), fill: l.accent, ink: l.onAccent, bold: true, { [unowned self] in player.pressAB() })
         }
         if player.speed != 1 {
             let speed = short(player.speed) + "×"
-            button("speed", speed, 20 + CGFloat(speed.count) * 5, s.fill("Скорость ({slower} медленнее, {faster} быстрее)"), ink: l.accent, menu: { [unowned self] in popup(player.speedItems()) })
+            button("speed", speed, 20 + CGFloat(speed.count) * 5, s.fill(L("Скорость ({slower} медленнее, {faster} быстрее)")), ink: l.accent, menu: { [unowned self] in popup(player.speedItems()) })
         }
     }
 
@@ -264,7 +264,7 @@ final class PlayerView: Canvas {
         let time = { (x: CGFloat) in Double(min(max((x - r.minX) / r.width, 0), 1)) * n.duration }
         let x = { (t: Double) in r.minX + r.width * CGFloat(min(max(t / max(n.duration, 0.001), 0), 1)) }
         if on {
-            area(Area(id: "wave", rect: r.insetBy(dx: 0, dy: -2), label: "Позиция", role: .slider, value: "\(clock(n.shown)) из \(clock(n.duration))",
+            area(Area(id: "wave", rect: r.insetBy(dx: 0, dy: -2), label: L("Позиция"), role: .slider, value: L("\(clock(n.shown)) из \(clock(n.duration))"),
                       drag: { [unowned self] phase, at, _ in
                           // перематываем, когда волну отпустили
                           player.seeking = phase == .ended ? nil : time(at.x)
@@ -317,9 +317,9 @@ final class PlayerView: Canvas {
             let c = P(x(t), r.maxY + 3), id = "flag \(i)"
             let big: CGFloat = hover(id) ? 1 : 0.75
             p.shape([c + P(0, -6 * big), c + P(5 * big, 3 * big), c + P(-5 * big, 3 * big)], hover(id) ? l.accent : l.text)
-            area(Area(id: id, rect: CGRect(center: c, 14, 12), label: "Закладка \(clock(t))", hint: "Закладка \(clock(t)). Правый щелчок удаляет",
+            area(Area(id: id, rect: CGRect(center: c, 14, 12), label: L("Закладка \(clock(t))"), hint: L("Закладка \(clock(t)). Правый щелчок удаляет"),
                       click: { [unowned self] in player.seek(t) },
-                      menu: { [unowned self] in popup([Item("Удалить закладку \(clock(t))") { [unowned self] in player.removeBookmark(t) }]) }))
+                      menu: { [unowned self] in popup([Item(L("Удалить закладку \(clock(t))")) { [unowned self] in player.removeBookmark(t) }]) }))
         }
         if let over, pressed == nil || pressed == "wave" {
             let text = clock(time(over.x))

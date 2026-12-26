@@ -97,6 +97,10 @@ final class Engine {
     private let calm = CalmSource()
     private var calmNode: AVAudioSourceNode?
     private(set) var calming = false
+    /// Приветствие: голос и тихий хор под ним.
+    private var hallNodes: [AVAudioNode] = [], hallTimer: Timer?
+    private var hallVoice: AVAudioPlayerNode? { hallNodes.first as? AVAudioPlayerNode }
+    private let pad = CalmSource()
     private var watcher: NSObjectProtocol?
     var trouble: ((String) -> Void)?
 
@@ -131,7 +135,7 @@ final class Engine {
         watcher = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: audio, queue: .main) { [weak self] _ in
             // наушники вынули или подключили
             guard let self else { return }
-            if core.playing || calming || natureNode?.isPlaying == true { run() }
+            if core.playing || calming || natureNode?.isPlaying == true || !hallNodes.isEmpty { run() }
         }
     }
 
@@ -189,11 +193,12 @@ final class Engine {
                 fallback?.cancel()
                 fallback = nil
             } catch {
-                trouble?("Нет звукового устройства")
+                trouble?(L("Нет звукового устройства"))
                 silentClock()
                 return
             }
             if natureNode != nil { natureNode?.play() }
+            hallVoice?.play()
         }
         measure()
     }
@@ -229,7 +234,7 @@ final class Engine {
     private func rest() {
         idle?.invalidate()
         idle = Timer.scheduledTimer(withTimeInterval: 3, repeats: false) { [weak self] _ in
-            guard let self, !core.playing, !calming, natureNode == nil else { return }
+            guard let self, !core.playing, !calming, natureNode == nil, hallNodes.isEmpty else { return }
             audio.pause()
             fallback?.cancel()
             fallback = nil
@@ -364,6 +369,95 @@ final class Engine {
             calmNode = node
         }
         run()
+    }
+
+    // MARK: приветствие
+
+    /// Ставит голос в большой зал: чуть ниже, с далёким эхом и хором, если больше ничего не играет.
+    func hall(_ volume: Double) {
+        leaveHall(after: 0)
+        let voice = AVAudioPlayerNode(), low = AVAudioUnitTimePitch(), echo = AVAudioUnitDelay(), room = AVAudioUnitReverb()
+        let one = AVAudioFormat(standardFormatWithSampleRate: 22050, channels: 1)!, two = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2)!
+        low.pitch = -180
+        low.rate = 0.94
+        (echo.delayTime, echo.feedback, echo.wetDryMix, echo.lowPassCutoff) = (0.42, 28, 14, 2600)
+        room.loadFactoryPreset(.cathedral)
+        room.wetDryMix = 38
+        hallNodes = [voice, low, echo, room]
+        hallNodes.forEach(audio.attach)
+        audio.connect(voice, to: low, format: one)
+        audio.connect(low, to: echo, format: one)
+        audio.connect(echo, to: room, format: two)
+        audio.connect(room, to: audio.mainMixerNode, format: two)
+        voice.volume = Float(volume)
+        if !core.playing && !calming {
+            var mix = CalmMix()
+            mix.volumes = calmNames.indices.map { [13: 0.5, 19: 0.6, 5: 0.4][$0] ?? 0 }
+            mix.volume = volume * 0.5
+            pad.set(mix)
+            let source = pad, mixed = UnsafeMutablePointer<Float>.allocate(capacity: 2 * 8192)
+            let node = AVAudioSourceNode(format: two) { _, _, frames, list in
+                let list = UnsafeMutableAudioBufferListPointer(list), n = min(Int(frames), 8192)
+                calm_render(source.calm, mixed, Int32(n))
+                for c in 0..<min(list.count, 2) {
+                    guard let out = list[c].mData?.assumingMemoryBound(to: Float.self) else { continue }
+                    for i in 0..<n { out[i] = mixed[2 * i + c] }
+                }
+                return noErr
+            }
+            audio.attach(node)
+            audio.connect(node, to: audio.mainMixerNode, format: two)
+            hallNodes.append(node)
+        }
+        run()
+        if audio.isRunning { voice.play() }
+    }
+    func say(_ b: AVAudioPCMBuffer) {
+        guard let v = hallVoice else { return }
+        // голоса бывают с разной частотой
+        let was = v.outputFormat(forBus: 0)
+        if was.sampleRate != b.format.sampleRate {
+            v.stop()
+            audio.connect(v, to: hallNodes[1], format: b.format)
+            audio.connect(hallNodes[1], to: hallNodes[2], format: b.format)
+            if audio.isRunning { v.play() }
+        }
+        v.scheduleBuffer(b)
+    }
+    func say(pause: Double) {
+        guard let v = hallVoice, pause > 0 else { return }
+        let f = v.outputFormat(forBus: 0), n = AVAudioFrameCount(pause * f.sampleRate)
+        guard let b = AVAudioPCMBuffer(pcmFormat: f, frameCapacity: n) else { return }
+        b.frameLength = n
+        for c in 0..<Int(f.channelCount) { b.floatChannelData?[c].update(repeating: 0, count: Int(n)) }
+        v.scheduleBuffer(b)
+    }
+    /// Договорили: дать эху и хору растаять и убрать всё.
+    func leaveHall(after seconds: Double) {
+        hallTimer?.invalidate()
+        guard let v = hallVoice else { return }
+        if seconds > 0 {
+            let f = v.outputFormat(forBus: 0)
+            if let last = AVAudioPCMBuffer(pcmFormat: f, frameCapacity: 1) {
+                last.frameLength = 1
+                last.floatChannelData?[0][0] = 0
+                v.scheduleBuffer(last, completionCallbackType: .dataPlayedBack) { [weak self] _ in
+                    DispatchQueue.main.async {
+                        guard let self, self.hallVoice === v else { return }
+                        self.fade(seconds)
+                    }
+                }
+            }
+            return
+        }
+        if hallNodes.count > 4 { pad.set(nil) }
+        hallNodes.reversed().forEach(audio.detach)
+        hallNodes = []
+        if !core.playing && !calming { rest() }
+    }
+    private func fade(_ seconds: Double) {
+        if hallNodes.count > 4 { pad.set(nil) }
+        hallTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in self?.leaveHall(after: 0) }
     }
 
     // MARK: звуки природы

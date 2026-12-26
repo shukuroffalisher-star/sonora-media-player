@@ -62,7 +62,7 @@ final class Root: NSView {
         override func paint(_ p: Painter) {
             p.fill(bounds, 0, p.look.display.fade(0.88))
             p.outline(bounds.insetBy(dx: 12, dy: 12), 12, p.look.accent, 1.5)
-            p.text("Отпустите, чтобы добавить", bounds.mid, p.bold(16), p.look.text, .center, max: bounds.width - 40)
+            p.text(L("Отпустите, чтобы добавить"), bounds.mid, p.bold(16), p.look.text, .center, max: bounds.width - 40)
         }
         override func hitTest(_ p: NSPoint) -> NSView? { nil }
     }
@@ -192,10 +192,10 @@ class Panes: NSObject, NSWindowDelegate {
 
     /// Полоса, за которую таскают окно. Двойной щелчок отрывает его или возвращает к плееру.
     func titleBar(_ v: Canvas, _ p: Painter, _ r: CGRect, _ title: String, right: CGFloat = 26) {
-        let hint = panel.docked ? "Тащите, чтобы оторвать. Двойной щелчок тоже отрывает" : "Тащите, чтобы передвинуть. Двойной щелчок возвращает к плееру"
+        let hint = panel.docked ? L("Тащите, чтобы оторвать. Двойной щелчок тоже отрывает") : L("Тащите, чтобы передвинуть. Двойной щелчок возвращает к плееру")
         v.area(Area(id: "bar", rect: r, hint: hint, double: { [unowned self] in flip() }, drag: { [unowned self] phase, _, _ in drag(phase) }))
         p.text(title, r.mid, p.bold(11), p.look.dim, .center, max: r.width - 2 * right)
-        v.round(p, P(r.minX + 18, r.midY), 10, .remove, "Закрыть окно") { [unowned self] in hide() }
+        v.round(p, P(r.minX + 18, r.midY), 10, .remove, L("Закрыть окно")) { [unowned self] in hide() }
     }
 
     func flip() {
@@ -266,6 +266,7 @@ final class Windows: NSObject, NSWindowDelegate {
     private(set) lazy var tips = TipsWindow(player)
     private(set) lazy var calm = CalmWindow(player)
     private(set) lazy var about = AboutWindow(player)
+    private(set) lazy var welcome = WelcomeWindow(player)
     private var timer: Timer?
     private var hadPicture = false
     private static let counting = ProcessInfo.processInfo.environment["SONORA_STATS"] != nil
@@ -367,7 +368,7 @@ final class Windows: NSObject, NSWindowDelegate {
         face.hints = s.hints
         face.frame = main.contentView!.bounds
         main.backgroundColor = l.body
-        [equalizer, settings, tips, about, calm].forEach { $0.restyle() }
+        [equalizer, settings, tips, about, calm, welcome].forEach { $0.restyle() }
         visual.refresh()
         refresh()
     }
@@ -414,7 +415,7 @@ final class Windows: NSObject, NSWindowDelegate {
     func levels() {
         // над фильмом на весь экран плееру делать нечего
         let level = level
-        for w in [main, list.window, video.window, visual.window, equalizer.window, settings.window, tips.window, about.window, calm.window] where w.level != level && !w.styleMask.contains(.fullScreen) { w.level = level }
+        for w in [main, list.window, video.window, visual.window, equalizer.window, settings.window, tips.window, about.window, calm.window, welcome.window] where w.level != level && !w.styleMask.contains(.fullScreen) { w.level = level }
     }
 
     /// Щёлкнули по одному окну: поднимаем все.
@@ -489,7 +490,7 @@ final class Windows: NSObject, NSWindowDelegate {
 
     func toggleFull() {
         guard player.hasPicture else {
-            player.message = "Сейчас нет видео"
+            player.message = L("Сейчас нет видео")
             face.needsDisplay = true
             return
         }
@@ -528,8 +529,8 @@ final class Windows: NSObject, NSWindowDelegate {
     /// Динамик выключает звук, полоска меняет громкость.
     func volume(_ v: Canvas, _ p: Painter, _ r: CGRect) {
         let l = p.look, now = CGFloat(player.state.volume)
-        let hint = player.state.settings.fill(player.silent ? "Включить звук ({mute})" : "Выключить звук ({mute})")
-        v.round(p, P(r.minX + 8, r.midY), 11, now <= 0 ? .muted : .speaker, hint, label: "Звук") { [unowned self] in player.mute() }
+        let hint = player.state.settings.fill(player.silent ? L("Включить звук ({mute})") : L("Выключить звук ({mute})"))
+        v.round(p, P(r.minX + 8, r.midY), 11, now <= 0 ? .muted : .speaker, hint, label: L("Звук")) { [unowned self] in player.mute() }
         let track = CGRect(r.minX + 24, r.minY, r.maxX, r.maxY)
         let x = track.minX + track.width * now
         let groove = CGRect(x: track.minX, y: track.midY - 1.5, width: track.width, height: 3)
@@ -537,7 +538,7 @@ final class Windows: NSObject, NSWindowDelegate {
         p.fill(CGRect(groove.minX, groove.minY, x, groove.maxY), 2, l.kind == .future ? l.accent : l.text)
         p.dot(P(x, track.midY), v.hover("volume") || v.pressed == "volume" ? 6 : 4.5, l.text)
         let percent = "\(Int((now * 100).rounded()))%"
-        v.area(Area(id: "volume", rect: track.insetBy(dx: -5, dy: 0), label: "Громкость", hint: "Громкость \(percent)", role: .slider, value: percent, drag: { [unowned self] phase, at, _ in
+        v.area(Area(id: "volume", rect: track.insetBy(dx: -5, dy: 0), label: L("Громкость"), hint: L("Громкость \(percent)"), role: .slider, value: percent, drag: { [unowned self] phase, at, _ in
             player.set(volume: Double((at.x - track.minX) / track.width))
             if phase == .ended { player.save() }
         }, adjust: { [unowned self] d in player.change(volume: d * 0.05) }))
@@ -553,11 +554,12 @@ final class Windows: NSObject, NSWindowDelegate {
         let inPage = (w?.firstResponder as? NSView).map { v in player.web.map { v.isDescendant(of: $0.view) } ?? false } ?? false
         let flags = e.modifierFlags.intersection([.command, .control, .option])
         if !flags.isEmpty { return false }
+        if visual.greets(w) && [36, 53, 76].contains(e.keyCode) { visual.greet(false); return true }
         if e.keyCode == 53 {
             if inPage && player.web?.view.fullscreenState != .notInFullscreen { return false }
             if video.full && w === video.window { video.toggleFull(); return true }
             if visual.full && w === visual.window { visual.toggleFull(); return true }
-            for x in [settings, tips, about, equalizer, calm] where x.window === w { x.hide(); return true }
+            for x in [settings, tips, about, equalizer, calm, welcome] where x.window === w { x.hide(); return true }
             return false
         }
         if inPage { return false }

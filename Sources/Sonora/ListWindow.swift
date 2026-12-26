@@ -13,7 +13,7 @@ final class ListWindow: Panes {
     init(_ player: Player) {
         bar = BarView(player)
         rows = RowsView(player)
-        super.init(player, .list, "Плейлист")
+        super.init(player, .list, L("Плейлист"))
         window.minSize = NSSize(width: 300, height: 110)
         bar.owner = self
         rows.owner = self
@@ -22,7 +22,7 @@ final class ListWindow: Panes {
         scroll.scrollerStyle = .overlay
         scroll.documentView = rows
         scroll.contentView.drawsBackground = false
-        for (f, hint, action) in [(search, "Поиск, ⌘F", #selector(found)), (link, "Вставьте ссылку: YouTube, радио, видео…", #selector(openLink))] {
+        for (f, hint, action) in [(search, L("Поиск, ⌘F"), #selector(found)), (link, L("Вставьте ссылку: YouTube, радио, видео…"), #selector(openLink))] {
             f.placeholderString = hint
             f.isBezeled = false
             f.focusRingType = .none
@@ -152,7 +152,7 @@ final class ListWindow: Panes {
     @objc private func openLink() {
         if link.stringValue.trimmingCharacters(in: .whitespaces).isEmpty { return closeLink() }
         if player.addLinks(link.stringValue) { closeLink() } else {
-            player.message = "Это не похоже на ссылку"
+            player.message = L("Это не похоже на ссылку")
             player.ui.refresh()
         }
     }
@@ -160,23 +160,23 @@ final class ListWindow: Panes {
     func buttons(_ v: Canvas, _ p: Painter, right: CGPoint, all: Bool) {
         var x = right.x
         if all {
-            x = v.pillMenu(p, right: P(x, right.y), nil, "Список", "Сортировка, сохранение, очистка", bold: false, height: 24, menu: { [unowned self] in popup(items) }).minX - 5
+            x = v.pillMenu(p, right: P(x, right.y), nil, L("Список"), L("Сортировка, сохранение, очистка"), bold: false, height: 24, menu: { [unowned self] in popup(items) }).minX - 5
         }
-        x = v.pill(p, right: P(x, right.y), nil, "Файлы", "Добавить музыку или видео (⌘O)", bold: false, height: 24) { [unowned self] in player.pickFiles() }.minX - 5
-        x = v.pill(p, right: P(x, right.y), nil, "Папка", "Добавить всю папку (⇧⌘O)", bold: false, height: 24) { [unowned self] in player.pickFolder() }.minX - 5
-        v.pill(p, right: P(x, right.y), nil, "Ссылка", "Открыть ссылку: YouTube, радио, видео (⌘U или ⌘V)", bold: false, height: 24) { [unowned self] in toggleLink() }
+        x = v.pill(p, right: P(x, right.y), nil, L("Файлы"), L("Добавить музыку или видео (⌘O)"), bold: false, height: 24) { [unowned self] in player.pickFiles() }.minX - 5
+        x = v.pill(p, right: P(x, right.y), nil, L("Папка"), L("Добавить всю папку (⇧⌘O)"), bold: false, height: 24) { [unowned self] in player.pickFolder() }.minX - 5
+        v.pill(p, right: P(x, right.y), nil, L("Ссылка"), L("Открыть ссылку: YouTube, радио, видео (⌘U или ⌘V)"), bold: false, height: 24) { [unowned self] in toggleLink() }
     }
 
     private var items: [NSMenuItem] {
         let some = !player.state.playlist.isEmpty
         return [
-            group("Сортировать", [("По названию", Player.Sorting.title), ("По исполнителю и альбому", .artist), ("По длительности", .duration), ("По папке", .folder), ("В обратном порядке", .backwards)]
+            group(L("Сортировать"), [(L("По названию"), Player.Sorting.title), (L("По исполнителю и альбому"), .artist), (L("По длительности"), .duration), (L("По папке"), .folder), (L("В обратном порядке"), .backwards)]
                 .map { n, k in Item(n, enabled: some) { [unowned self] in player.sort(k) } }),
-            Item("Открыть плейлист…") { [unowned self] in player.openList() },
-            Item("Сохранить плейлист…", enabled: some) { [unowned self] in player.saveList() },
+            Item(L("Открыть плейлист…")) { [unowned self] in player.openList() },
+            Item(L("Сохранить плейлист…"), enabled: some) { [unowned self] in player.saveList() },
             .separator(),
-            Item("Убрать пропавшие файлы", enabled: some) { [unowned self] in player.removeLost() },
-            Item("Очистить список", enabled: some) { [unowned self] in player.clear() },
+            Item(L("Убрать пропавшие файлы"), enabled: some) { [unowned self] in player.removeLost() },
+            Item(L("Очистить список"), enabled: some) { [unowned self] in player.clear() },
         ]
     }
 }
@@ -225,7 +225,7 @@ private final class BarView: Canvas {
         guard let owner else { return }
         let list = player.state.playlist
         let total = list.reduce(0) { $0 + player.state.duration($1) }
-        let title = list.isEmpty ? "Плейлист" : "Плейлист: \(tracks(list.count))" + (total > 0 ? ", \(clock(total))" : "")
+        let title = list.isEmpty ? L("Плейлист") : L("Плейлист: \(tracks(list.count))") + (total > 0 ? ", \(clock(total))" : "")
         owner.titleBar(self, p, CGRect(x: 0, y: 0, width: bounds.width, height: 28), title)
         if !list.isEmpty { return owner.buttons(self, p, right: P(bounds.maxX - 10, 41), all: true) }
         let zone = CGRect(10, 30, bounds.maxX - 10, bounds.maxY - 10)
@@ -234,8 +234,8 @@ private final class BarView: Canvas {
         p.c.setLineDash(phase: 0, lengths: [7, 6])
         p.outline(zone, 8, p.look.idle, 1.5)
         p.c.restoreGState()
-        p.text("Перетащите сюда музыку", P(zone.midX, zone.midY - 32), p.bold(14.5), p.look.text, .center)
-        p.text("Файлы, целые папки или ссылка через ⌘V", P(zone.midX, zone.midY - 10), p.regular(12), p.look.dim, .center, max: zone.width - 20)
+        p.text(L("Перетащите сюда музыку"), P(zone.midX, zone.midY - 32), p.bold(14.5), p.look.text, .center)
+        p.text(L("Файлы, целые папки или ссылка через ⌘V"), P(zone.midX, zone.midY - 10), p.regular(12), p.look.dim, .center, max: zone.width - 20)
         owner.buttons(self, p, right: P(zone.midX + 92, zone.midY + 18), all: false)
     }
 }
@@ -257,7 +257,7 @@ private final class RowsView: Canvas {
         let l = p.look, st = player.state
         let rows = owner.showing
         if rows.isEmpty {
-            if !st.playlist.isEmpty { p.text("Ничего не найдено", P(bounds.midX, 14), p.regular(12), l.dim, .center) }
+            if !st.playlist.isEmpty { p.text(L("Ничего не найдено"), P(bounds.midX, 14), p.regular(12), l.dim, .center) }
             return
         }
         let seen = visibleRect
@@ -296,16 +296,16 @@ private final class RowsView: Canvas {
                 p.dot(c, 7, l.accent)
                 p.text("\(n)", c, p.bold(9), l.onAccent, .center)
             }
-            let long = meta.map { $0.duration > 0 ? clock($0.duration) : link ? "эфир" : "—" } ?? (link ? "ссылка" : "…")
+            let long = meta.map { $0.duration > 0 ? clock($0.duration) : link ? L("эфир") : "—" } ?? (link ? L("ссылка") : "…")
             p.text(long, P(r.maxX - 28, r.midY), p.digits(11), mine ? l.accent : l.dim, .right)
-            area(Area(id: id, rect: r.insetBy(dx: 0, dy: -0.5), label: title, value: picked ? "выделено" : long, press: { [unowned self] e in pick(i, e) },
+            area(Area(id: id, rect: r.insetBy(dx: 0, dy: -0.5), label: title, value: picked ? L("выделено") : long, press: { [unowned self] e in pick(i, e) },
                       double: { [unowned self] in player.play(i) },
                       drag: { [unowned self] phase, at, e in drag(phase, at, e, i) },
                       menu: { [unowned self] in rowMenu(i, path) }))
             if over {
                 let c = P(r.maxX - 14, r.midY)
                 p.icon(.remove, c, 3.5, hover(cross) ? l.accent : l.dim)
-                area(Area(id: cross, rect: CGRect(center: c, 22, 22), label: "Убрать \(title)", hint: "Убрать из плейлиста", click: { [unowned self] in player.remove([i]) }))
+                area(Area(id: cross, rect: CGRect(center: c, 22, 22), label: L("Убрать \(title)"), hint: L("Убрать из плейлиста"), click: { [unowned self] in player.remove([i]) }))
             }
         }
         if moving, let target {
@@ -356,20 +356,20 @@ private final class RowsView: Canvas {
     private func rowMenu(_ i: Int, _ path: String) -> NSMenu {
         let many = player.marked.count > 1
         var items: [NSMenuItem] = [
-            Item("Играть") { [unowned self] in player.play(i) },
-            Item("Играть следующим") { [unowned self] in
+            Item(L("Играть")) { [unowned self] in player.play(i) },
+            Item(L("Играть следующим")) { [unowned self] in
                 for k in player.marked where player.state.playlist.indices.contains(k) { player.enqueue(player.state.playlist[k]) }
             },
         ]
         if isLink(path) {
-            items.append(Item("Скопировать ссылку") {
+            items.append(Item(L("Скопировать ссылку")) {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(path, forType: .string)
             })
         } else {
-            items.append(Item("Показать в Finder", enabled: exists(path)) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) })
+            items.append(Item(L("Показать в Finder"), enabled: exists(path)) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) })
         }
-        items.append(Item(many ? "Убрать выделенные: \(player.marked.count)" : "Убрать из плейлиста") { [unowned self] in player.remove(player.marked) })
+        items.append(Item(many ? L("Убрать выделенные: \(player.marked.count)") : L("Убрать из плейлиста")) { [unowned self] in player.remove(player.marked) })
         return popup(items)
     }
 

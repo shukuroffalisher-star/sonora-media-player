@@ -87,8 +87,8 @@ final class Web: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 
     func webView(_ v: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) {
-        if (e as NSError).code != NSURLErrorCancelled { failed?("страница не открылась, проверьте ссылку и интернет") }
+        if (e as NSError).code != NSURLErrorCancelled { failed?(L("страница не открылась, проверьте ссылку и интернет")) }
     }
 
-    func webViewWebContentProcessDidTerminate(_ v: WKWebView) { failed?("страница закрылась из-за ошибки, откройте ещё раз") }
+    func webViewWebContentProcessDidTerminate(_ v: WKWebView) { failed?(L("страница закрылась из-за ошибки, откройте ещё раз")) }
 }
