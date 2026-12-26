@@ -292,6 +292,19 @@ private let home: URL = {
 
 /// Настоящие окна и настоящие нажатия, только далеко за краем экрана.
 @MainActor @Suite struct Keyboard {
+    @Test func spectrumLeavesAndReturns() {
+        let player = Player()
+        func press(_ m: NSMenu?, _ title: String) -> Bool {
+            guard let i = m?.items.first(where: { $0.title == title }) else { return false }
+            return NSApplication.shared.sendAction(i.action!, to: i.target, from: i)
+        }
+        player.set(spectrum: .line)
+        #expect(press(popup(player.moreItems(all: false)).item(withTitle: "Спектр")?.submenu, "Убрать спектр"))
+        #expect(player.state.settings.spectrum == .off && player.message.contains("Показать спектр"))
+        #expect(press(popup(player.moreItems(all: false)), "Показать спектр"))
+        #expect(player.state.settings.spectrum == .blocks && player.message.isEmpty)
+    }
+
     @Test func keys() throws {
         let folder = home.path
         try #require(State.folder.path.hasPrefix(folder))
