@@ -323,7 +323,9 @@ private:
     long long frameId = -1;
     const void *frameOf = nullptr;
     std::shared_ptr<Picture> picture;
+public:
     std::unique_ptr<Deck> scene;
+private:
     float travel = 0;
     void put(const std::shared_ptr<Picture> &p, const void *owner);
     void visual(Box r);

@@ -49,12 +49,15 @@ jobs:
       - run: |
           makensis -V2 -DVERSION=$(cat VERSION) windows/setup.nsi
           sh windows/media.sh build/media
+          V=$(cat VERSION); F=build/Sonora-Media-Player-$V-Setup.exe
+          printf '{"version":"%s","url":"https://github.com/%s/releases/download/v%s/%s","sha256":"%s","size":%s,"notes":""}\n' "$V" "$GITHUB_REPOSITORY" "$V" "$(basename $F)" "$(sha256sum $F | cut -d' ' -f1)" "$(stat -c %s $F)" >build/latest-windows.json
           ls -la build build/win-*
       - uses: actions/upload-artifact@v4
         with:
           name: sonora
           path: |
             build/*-Setup.exe
+            build/latest-windows.json
             build/win-*/*.exe
             build/win-*/imports.txt
             build/media
@@ -83,6 +86,9 @@ jobs:
         timeout-minutes: 8
         shell: pwsh
         run: |
+          # первый вход в Windows 11 закрыт окном Microsoft
+          Stop-Process -Name WWAHost, CloudExperienceHost, UserOOBEBroker, WebExperienceHostApp -Force -ErrorAction SilentlyContinue
+          Get-Process | Where-Object MainWindowTitle | Format-Table Name, MainWindowTitle
           $b = "$pwd\build"
           & windows/tests/live.ps1 -Setup (Get-Item "$b\*-Setup.exe").FullName -Drive "$b\win-x86_64\drive.exe" -Media "$b\media" -Out "$pwd\shots"
       - if: always()
