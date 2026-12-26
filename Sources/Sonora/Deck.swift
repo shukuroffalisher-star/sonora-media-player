@@ -664,10 +664,10 @@ struct Paint {
 /// Кадры для полосы перемотки: файл открыт один раз, просьбы идут по очереди.
 final class Stills: @unchecked Sendable {
     private let queue = DispatchQueue(label: "sonora.stills", qos: .utility)
-    private let media: Media
+    private let media: Media, side: CGFloat
     private var ready: Bool?
 
-    init(_ path: String) { media = Media(path) }
+    init(_ path: String, side: CGFloat = 256) { (media, self.side) = (Media(path), side) }
     deinit { media.cancel() }
 
     func ask(_ time: Double, _ done: @escaping (CGImage?) -> Void) {
@@ -689,7 +689,7 @@ final class Stills: @unchecked Sendable {
             var t = 0.0, d = 0.0, status: Int32 = 0
             if let b = sn_video(media.raw, -1e9, &t, &d, &status) {
                 let i = CIImage(cvPixelBuffer: b)
-                let s = shape.size, scale = 256 / max(s.width, s.height)
+                let s = shape.size, scale = side / max(s.width, s.height)
                 let small = i.transformed(by: CGAffineTransform(scaleX: s.width * scale / i.extent.width, y: s.height * scale / i.extent.height))
                     .transformed(by: CGAffineTransform(rotationAngle: -shape.turn * .pi / 180))
                 return Self.context.createCGImage(small, from: small.extent)

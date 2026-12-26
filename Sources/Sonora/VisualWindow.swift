@@ -508,6 +508,8 @@ final class GalleryView: Canvas {
     var heading = false
     private(set) var tab = Tab.video
     private var apple: [String: CGImage] = [:], loadingApple = false
+    /// Кадры своих видео и те, о которых уже спросили.
+    private var ownFrames: [String: CGImage] = [:], asked: Set<String> = []
     var changedSize: (() -> Void)?
 
     init(_ p: Player) {
@@ -530,8 +532,8 @@ final class GalleryView: Canvas {
             let films = list.filter { !$0.album }
             let known = shelves.map { shelf in (shelf.name, films.filter { $0.group == shelf.id }.map(card)) }
             let rest = films.filter { s in !shelves.contains { $0.id == s.group } }.map(card)
-            let own = player.state.settings.scenes.filter(exists).map { Card(id: $0, title: (($0 as NSString).lastPathComponent as NSString).deletingPathExtension, here: true, want: [], own: true) }
-            let turns = own.count > 1 ? [Card(id: VisualWindow.myVideos, title: L("Мои видео по очереди"), here: true, want: [], own: true)] : []
+            let own = player.state.settings.scenes.filter(exists).map { Card(id: $0, title: (($0 as NSString).lastPathComponent as NSString).deletingPathExtension, image: ownFrames[$0], here: true, want: [], own: true) }
+            let turns = own.count > 1 ? [Card(id: VisualWindow.myVideos, title: L("Мои видео по очереди"), image: ownFrames[own[0].id], here: true, want: [], own: true)] : []
             return ([(L("Своё видео"), turns + own)] + known + [(L("Другие сцены"), rest)]).filter { !$0.1.isEmpty }
         case .photo:
             let photos = player.ui.visual.ownPhotos
@@ -582,9 +584,19 @@ final class GalleryView: Canvas {
         }
     }
 
+    private func loadOwn() {
+        for f in player.ui.visual.ownVideos where asked.insert(f).inserted {
+            // файл закроется сам, как только кадр готов
+            Stills(f, side: 640).ask(2) { [weak self] image in
+                self?.ownFrames[f] = image
+                self?.needsDisplay = true
+            }
+        }
+    }
+
     override func paint(_ p: Painter) {
         let l = p.look, scenes = player.scenes, w = bounds.width
-        if tab != .video { loadApple() }
+        if tab == .video { loadOwn() } else { loadApple() }
         var y: CGFloat = 2
         if heading {
             let sounds = pill(p, right: P(w - 2, 14), nil, player.calming ? L("Фоновые звуки играют") : L("Фоновые звуки"), L("Дождь, прибой, космос и тихая музыка: 25 звуков (⌘6)"), lit: true, height: 24) { [unowned self] in player.ui.calm.toggle() }
