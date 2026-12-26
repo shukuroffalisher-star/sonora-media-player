@@ -154,7 +154,7 @@ final class SettingsWindow: SideWindow {
         swatches.look = p.look
         swatches.widthAnchor.constraint(equalToConstant: 194).isActive = true
         swatches.heightAnchor.constraint(equalToConstant: 24).isActive = true
-        p.row("Цвет", [swatches, Well.make(p.look.accent) { [unowned self] c in
+        p.row("Цвет", [swatches, Well.make(player.state.settings.accent.map(color) ?? p.look.accent) { [unowned self] c in
             // страницу не перестраиваем: палитра ещё открыта
             shownLook = nil
             player.state.settings.accent = c

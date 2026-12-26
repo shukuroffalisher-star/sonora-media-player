@@ -246,6 +246,25 @@ private let home: URL = {
     }
 }
 
+@Suite struct Colors {
+    /// Любой выбранный цвет читается в каждом виде, даже чёрный на чёрном.
+    @Test func anyAccentIsReadable() {
+        for kind in Kind.allCases { for mode in [Mode.dark, .light] {
+            for c in [[29, 60, 95], [0, 0, 0], [255, 255, 255], [0, 0, 255], [40, 0, 0], [255, 240, 0], [42, 45, 51], [128, 128, 128]] {
+                var s = Settings()
+                (s.kind, s.mode, s.accent) = (kind, mode, c)
+                for l in [Look(s), Look(s).darkly] {
+                    for ground in [l.body, l.display, l.raised] { #expect(l.accent.contrast(ground) >= 4.4, "\(kind) \(mode) \(c)") }
+                    #expect(l.accent.contrast(l.onAccent) >= 4.4, "\(kind) \(mode) \(c)")
+                }
+            }
+        } }
+        var s = Settings()
+        s.accent = [0x5a, 0xa9, 0xff] // хороший цвет не трогаем
+        #expect(Look(s).accent.bytes == s.accent)
+    }
+}
+
 @Suite struct Magnet {
     let main = CGRect(x: 100, y: 400, width: 460, height: 178)
 

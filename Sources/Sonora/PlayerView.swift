@@ -17,23 +17,26 @@ final class PlayerView: Canvas {
         var loaded = false
         var position = 0.0, shown = 0.0, duration = 0.0
         var name = "", details = ""
-        var notice = false
+        var message = "", notice = false
     }
 
     private var now: Now {
         let path = player.path
-        var details = "Перетащите сюда музыку или видео"
+        let empty = "Перетащите сюда музыку или видео"
+        var details = s.kind == .minimal ? empty : ""
         if let path, let i = player.current {
             let meta = player.state.meta[path]
             let radio = player.radio
             let by = !radio.isEmpty ? radio : meta?.by ?? (isLink(path) ? linkHost(path) : ending(path).uppercased())
-            let fast = player.speed == 1 ? "" : ", \(short(player.speed))×"
+            // в других видах скорость видна отдельной кнопкой
+            let fast = player.speed == 1 || s.kind != .minimal ? "" : ", \(short(player.speed))×"
             details = "\(by)\(fast), \(i + 1) из \(player.state.playlist.count)"
         }
         let notice = !player.message.isEmpty
         let at = player.position
         return Now(loaded: player.loaded, position: at, shown: player.seeking ?? at, duration: player.loaded ? player.duration : 0,
-                   name: path.map(player.state.title) ?? "Ничего не играет", details: notice ? player.message : details, notice: notice)
+                   name: path.map(player.state.title) ?? "Ничего не играет", details: notice && s.kind == .minimal ? player.message : details,
+                   message: notice ? player.message : empty, notice: notice)
     }
 
     override func paint(_ p: Painter) {
@@ -41,7 +44,7 @@ final class PlayerView: Canvas {
         p.backdrop(bounds, n.position, CGFloat(player.meter.energy))
         // за пустое место тащат всю связку окон
         area(Area(id: "move", rect: bounds, press: { [unowned self] e in player.ui.dragMain(e) }, menu: { [unowned self] in popup(player.moreItems(all: true)) }))
-        titleBar(p)
+        titleBar(p, n)
         let inner = bounds.insetBy(dx: 12, dy: 0)
         switch p.look.kind {
         case .classic: classic(p, inner, n)
@@ -50,13 +53,27 @@ final class PlayerView: Canvas {
         }
     }
 
-    private func titleBar(_ p: Painter) {
-        let y: CGFloat = 14
-        var x = bounds.maxX - 22
+    /// Верх окна: имя программы, а когда есть что сказать, сообщение.
+    private func titleBar(_ p: Painter, _ n: Now) {
+        let y: CGFloat = 14, room = bounds.width - 2 * 78
+        if p.look.kind == .minimal {
+            _ = tools(p, bounds.maxX - 11, y, 26, 11)
+        } else if n.notice {
+            p.text(n.message, P(bounds.midX, y), p.regular(11.5), p.look.accent, .center, max: room)
+        } else if player.path == nil {
+            p.text(n.message, P(bounds.midX, y), p.regular(11.5), p.look.dim, .center, max: room)
+        } else {
+            p.text(p.look.kind == .future ? "S O N O R A" : "Sonora Media Player", P(bounds.midX, y), p.bold(11), p.look.dim, .center, max: room)
+        }
+    }
+
+    /// Окна и настройки одним рядом, прижатым к `right`. Возвращает левый край ряда.
+    private func tools(_ p: Painter, _ right: CGFloat, _ y: CGFloat, _ step: CGFloat, _ r: CGFloat) -> CGFloat {
+        var x = right - r
         let ui = player.ui
         func button(_ icon: Icon, _ hint: String, _ lit: Bool, _ click: @escaping () -> Void) {
-            round(p, P(x, y), 11, icon, hint, lit: lit, click)
-            x -= 26
+            round(p, P(x, y), r, icon, hint, lit: lit, click)
+            x -= step
         }
         button(.list, "Плейлист (⌘1)", ui.list.open) { ui.list.toggle() }
         if player.hasPicture { button(.film, "Окно видео (⌘3)", ui.video.open) { ui.video.toggle() } }
@@ -67,13 +84,7 @@ final class PlayerView: Canvas {
         let gear = P(x, y)
         button(.gear, fresh ? "Настройки. Вышла новая версия" : "Настройки: вид, размер, клавиши (⌘,)", false) { fresh ? ui.settings.show(page: SettingsWindow.pages.count - 1) : ui.settings.toggle() }
         if fresh { p.dot(gear + P(7, -7), 3, p.look.accent) }
-        if p.look.kind != .minimal {
-            let name = p.look.kind == .future ? "S O N O R A" : "Sonora Media Player"
-            let w = (name as NSString).size(withAttributes: [.font: p.bold(11)]).width
-            // длинное имя не должно наезжать на кнопки
-            let middle = min(bounds.midX, x + 11 - w / 2)
-            if middle - w / 2 > 72 { p.text(name, P(middle, y), p.bold(11), p.look.dim, .center) }
-        }
+        return x + step - r
     }
 
     // MARK: виды
@@ -90,15 +101,15 @@ final class PlayerView: Canvas {
         let right = min(time.minX, inner.maxX - 62) - 12
         var width = right - disc.maxX - 10
         if p.look.spectrum != .off {
-            let bars = CGRect(right - 92, inner.minY, right, disc.maxY)
+            let bars = CGRect(right - 74, inner.minY, right, disc.maxY)
             p.analyzer(bars, player.meter)
             area(Area(id: "bars", rect: bars, label: "Спектр", hint: "Спектр. Щёлкните, чтобы сменить форму", click: { [unowned self] in
                 player.state.settings.spectrum = s.spectrum.next
                 player.ui.applySettings()
             }))
-            width -= 102
+            width -= 82
         }
-        titles(p, P(disc.maxX + 10, inner.minY + 11), 14.5, width, n)
+        titles(p, P(disc.maxX + 10, inner.minY + 11), 14.5, width, n, tools: true)
         wave(p, CGRect(inner.minX, disc.maxY + 11, inner.maxX, inner.maxY), n)
         controls(p, CGRect(r.minX, card.maxY, r.maxX, bounds.maxY), play: 17)
     }
@@ -110,7 +121,7 @@ final class PlayerView: Canvas {
         playButton(p, c, 23, primary: true)
         let x = c.x + 80
         let time = clockText(p, P(stage.maxX, stage.minY + 22), 25, n)
-        titles(p, P(x, stage.minY + 22), 15, min(time.minX, stage.maxX - 74) - x - 10, n)
+        titles(p, P(x, stage.minY + 22), 15, min(time.minX, stage.maxX - 74) - x - 10, n, tools: true)
         wave(p, CGRect(x, stage.minY + 66, stage.maxX, stage.maxY - 12), n)
         controls(p, CGRect(r.minX, stage.maxY, r.maxX, bounds.maxY), play: nil)
     }
@@ -163,7 +174,8 @@ final class PlayerView: Canvas {
         let left = player.state.remaining && n.duration > 0
         let color = !n.loaded ? p.look.idle : p.look.kind == .future ? p.look.accent : p.look.text
         let text = left ? "-" + clock(n.duration - n.shown) : clock(n.shown)
-        let r = p.text(text, right, p.digits(size), color, .right)
+        // часы длиннее минут, поэтому мельче
+        let r = p.text(text, right, p.digits(text.count > 5 ? size * 0.82 : size), color, .right)
         flip(r)
         if n.loaded {
             let whole = n.duration > 0 ? "из \(clock(n.duration))" : player.busy ? "жду…" : player.web == nil || player.web!.status.live ? "эфир" : ""
@@ -172,11 +184,18 @@ final class PlayerView: Canvas {
         return r
     }
 
-    private func titles(_ p: Painter, _ at: CGPoint, _ size: CGFloat, _ width: CGFloat, _ n: Now) {
+    /// `tools`: значки окон стоят в той же строке, что и подробности.
+    private func titles(_ p: Painter, _ at: CGPoint, _ size: CGFloat, _ width: CGFloat, _ n: Now, tools with: Bool = false) {
         p.text(n.name, at, p.bold(size), p.look.text, max: width)
-        p.text(n.details, at + P(0, size * 1.25), p.regular(11), n.notice ? p.look.accent : p.look.dim, max: width)
-        area(Area(id: "title", rect: CGRect(x: at.x, y: at.y - size * 0.7, width: max(width, 0), height: size * 2.6), label: "\(n.name). \(n.details)", hint: n.notice ? n.details : n.name, role: .staticText,
+        area(Area(id: "title", rect: CGRect(x: at.x, y: at.y - size * 0.7, width: max(width, 0), height: size * 2.6), label: "\(n.name). \(n.notice ? n.message : n.details)", hint: n.notice ? n.message : n.details.isEmpty ? n.name : "\(n.name)\n\(n.details)", role: .staticText,
                   press: { [unowned self] e in player.ui.dragMain(e) }, menu: { [unowned self] in popup(player.moreItems(all: true)) }))
+        let y = at.y + size * 1.25 + (with ? 1 : 0)
+        let left = with ? tools(p, at.x + width + 3, y, 20, 10) : at.x + width
+        let room = left - at.x - (with ? 4 : 0)
+        // тесно: важнее номер трека, чем формат
+        let wide = (n.details as NSString).size(withAttributes: [.font: p.regular(11)]).width > room
+        let text = with && wide ? n.details.components(separatedBy: ", ").last ?? "" : n.details
+        p.text(text, P(at.x, y), p.regular(11), n.notice && !with ? p.look.accent : p.look.dim, max: room)
     }
 
     private func playButton(_ p: Painter, _ c: CGPoint, _ r: CGFloat, primary: Bool) {
@@ -214,34 +233,31 @@ final class PlayerView: Canvas {
         volume(p, CGRect(max(row.maxX - 140, c.x + far + 16), c.y - 10, row.maxX - 5, c.y + 10))
     }
 
-    /// Отрезок, закладка, скорость и остальное.
+    /// «…» со всем остальным. Отрезок и скорость появляются рядом, только пока они включены.
     private func small(_ p: Painter, _ r: CGRect) {
-        let l = p.look, on = player.loaded
+        let l = p.look
         var x = r.minX
-        func button(_ id: String, _ text: String, _ w: CGFloat, _ hint: String, fill: NSColor? = nil, ink: NSColor? = nil, enabled: Bool = true, bold: Bool = false, icon: Icon? = nil, _ click: @escaping () -> Void = {}, menu: (() -> NSMenu?)? = nil) {
+        func button(_ id: String, _ text: String, _ w: CGFloat, _ hint: String, fill: NSColor? = nil, ink: NSColor? = nil, bold: Bool = false, _ click: @escaping () -> Void = {}, menu: (() -> NSMenu?)? = nil) {
             guard x + w <= r.maxX + 8 else { return }
             let box = CGRect(x: x, y: r.midY - 10, width: w, height: 20)
-            let over = hover(id) && enabled
+            let over = hover(id)
             p.fill(box, l.kind == .future ? 3 : 6, fill ?? (over ? l.hover : l.raised))
             if l.kind == .future && fill == nil { p.outline(box, 3, l.edge) }
-            let color = enabled ? ink ?? l.text : l.idle
-            if let icon { p.icon(icon, box.mid, 4.6, color) } else { p.text(text, box.mid, bold ? p.bold(10.5) : p.regular(11), color, .center) }
-            area(Area(id: id, rect: box, label: icon == nil ? text : "Закладка", hint: hint, click: enabled ? click : nil, menu: enabled ? menu : nil, opens: menu != nil && enabled))
+            p.text(text, box.mid, bold ? p.bold(10.5) : p.regular(11), ink ?? l.text, .center)
+            area(Area(id: id, rect: box, label: id == "more" ? "Ещё" : text, hint: hint, click: click, menu: menu, opens: menu != nil))
             x += w + 3
         }
-        let (text, hint) = switch player.ab {
-        case .off: ("A-B", "Повтор отрезка: нажмите в его начале")
-        case .start: ("A-…", "Теперь нажмите в конце отрезка")
-        case .range: ("A-B", "Убрать повтор отрезка")
-        }
-        let lit = player.ab != .off
-        button("ab", text, 32, hint, fill: lit ? l.accent : nil, ink: lit ? l.onAccent : nil, enabled: on && player.duration > 0, bold: true, { [unowned self] in player.pressAB() })
-        button("mark", "", 22, "Закладка: запомнить это место", enabled: on && player.duration > 0, icon: .bookmark, { [unowned self] in player.addBookmark() })
-        let speed = short(player.speed) + "×"
-        button("speed", speed, 20 + CGFloat(speed.count) * 5, s.fill("Скорость ({slower} медленнее, {faster} быстрее)"), ink: player.speed == 1 ? nil : l.accent, menu: { [unowned self] in popup(player.speedItems()) })
         let sleeping = player.sleep != nil || player.sleepAfterTrack
-        let rest = player.sleep.map { "Музыка выключится через \(clock($0.timeIntervalSinceNow))" } ?? (sleeping ? "Музыка выключится после этого трека" : "Таймер сна, громкость треков, подсказки")
-        button("more", "…", 22, rest, ink: sleeping ? l.accent : nil, menu: { [unowned self] in popup(player.moreItems(all: false)) })
+        let rest = player.sleep.map { "Музыка выключится через \(clock($0.timeIntervalSinceNow))" } ?? (sleeping ? "Музыка выключится после этого трека" : "Скорость, отрезок A-B, закладка, таймер сна и другое")
+        button("more", "…", 26, rest, ink: sleeping ? l.accent : nil, menu: { [unowned self] in popup(player.moreItems(all: false)) })
+        if player.ab != .off {
+            let begun = if case .start = player.ab { true } else { false }
+            button("ab", begun ? "A-…" : "A-B", 32, begun ? "Теперь нажмите в конце отрезка" : "Убрать повтор отрезка", fill: l.accent, ink: l.onAccent, bold: true, { [unowned self] in player.pressAB() })
+        }
+        if player.speed != 1 {
+            let speed = short(player.speed) + "×"
+            button("speed", speed, 20 + CGFloat(speed.count) * 5, s.fill("Скорость ({slower} медленнее, {faster} быстрее)"), ink: l.accent, menu: { [unowned self] in popup(player.speedItems()) })
+        }
     }
 
     private func wave(_ p: Painter, _ r: CGRect, _ n: Now) {

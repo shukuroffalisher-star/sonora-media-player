@@ -1064,14 +1064,18 @@ final class Player {
     }
 
     func moreItems(all: Bool) -> [NSMenuItem] {
-        var out: [NSMenuItem] = []
+        let begun = if case .start = ab { true } else { false }
+        var out = [
+            group("Скорость", speedItems()),
+            Item(ab == .off ? "Начало отрезка A-B" : begun ? "Конец отрезка A-B" : "Убрать отрезок A-B", enabled: loaded && duration > 0) { [self] in pressAB() },
+            Item("Поставить закладку", enabled: loaded && duration > 0) { [self] in addBookmark() },
+            NSMenuItem.separator(),
+        ]
+        // этого нет на самом плеере
         if all {
             out += [
-                group("Скорость", speedItems()),
                 Item("Перемешать", on: state.shuffle) { [self] in toggleShuffle() },
                 group("Повтор", [(Repeat.off, "Выключен"), (.all, "Весь список"), (.one, "Один трек")].map { r, n in Item(n, on: state.repeat == r) { [self] in set(repeat: r) } }),
-                Item(ab == .off ? "Начало отрезка A-B" : { if case .start = ab { true } else { false } }() ? "Конец отрезка A-B" : "Убрать отрезок A-B", enabled: loaded) { [self] in pressAB() },
-                Item("Поставить закладку", enabled: loaded && duration > 0) { [self] in addBookmark() },
                 Item("Стоп", enabled: loaded) { [self] in stop() },
                 .separator(),
             ]

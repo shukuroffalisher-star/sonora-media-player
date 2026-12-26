@@ -42,19 +42,27 @@ struct Look: Equatable {
         }
         self = .sample(s.kind, light: light)
         if let c = s.accent {
-            accent = color(c)
-            if kind != .future { second = accent }
-            let bright = 0.3 * Double(c[0]) + 0.59 * Double(c[1]) + 0.11 * Double(c[2])
-            onAccent = bright > 120 ? rgb(0x101114) : .white
+            own = c
+            paint(c)
         }
         (spectrum, rainbow, peaks) = (s.spectrum, s.rainbow, s.peaks)
+    }
+
+    /// Цвет, который выбрал человек, до подгонки.
+    private var own: [Int]?
+
+    /// Слишком тёмный или светлый цвет слился бы с фоном: оттенок оставляем, яркость подгоняем.
+    private mutating func paint(_ c: [Int]) {
+        accent = color(c).readable(on: [body, display, raised], light: light)
+        if kind != .future { second = accent }
+        onAccent = accent.contrast(rgb(0x101114)) > accent.contrast(.white) ? rgb(0x101114) : .white
     }
 
     /// Окно видео и визуализации остаётся тёмным и в светлом цвете.
     var darkly: Look {
         guard light else { return self }
         var d = Look.sample(kind, light: false)
-        if kind != .minimal { (d.accent, d.second, d.onAccent) = (accent, second, onAccent) }
+        if let own { d.paint(own) } else if kind != .minimal { (d.accent, d.second, d.onAccent) = (accent, second, onAccent) }
         return d
     }
 }
@@ -67,6 +75,32 @@ func color(_ c: [Int]) -> NSColor { rgb((c[0] & 255) << 16 | (c[1] & 255) << 8 |
 extension NSColor {
     func fade(_ a: CGFloat) -> NSColor { withAlphaComponent(alphaComponent * a) }
     func mix(_ other: NSColor, _ t: CGFloat) -> NSColor { blended(withFraction: min(max(t, 0), 1), of: other) ?? self }
+    /// Во сколько раз один цвет светлее другого, от 1 до 21, как в правилах доступности.
+    func contrast(_ other: NSColor) -> Double {
+        let light = { (c: NSColor) in
+            zip(c.bytes, [0.2126, 0.7152, 0.0722]).reduce(0.0) { sum, x in
+                let v = Double(x.0) / 255
+                return sum + x.1 * (v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4))
+            }
+        }
+        let (a, b) = (light(self), light(other))
+        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+    }
+    /// Тот же оттенок, но заметный на каждом из этих фонов.
+    func readable(on grounds: [NSColor], light: Bool) -> NSColor {
+        guard let c = usingColorSpace(.sRGB) else { return self }
+        let good = { (x: NSColor) in grounds.allSatisfy { x.contrast($0) >= 4.5 } }
+        if good(c) { return self }
+        let (h, s, b) = (c.hueComponent, c.saturationComponent, c.brightnessComponent)
+        let full = NSColor(colorSpace: .sRGB, hue: h, saturation: s, brightness: 1, alpha: 1)
+        // сначала меняем яркость, и только если её мало, разбавляем белым
+        for i in 1...40 {
+            let t = CGFloat(i) / 40
+            let x = light ? c.mix(.black, t) : t <= 0.5 ? NSColor(colorSpace: .sRGB, hue: h, saturation: s, brightness: b + (1 - b) * t * 2, alpha: 1) : full.mix(.white, t * 2 - 1)
+            if good(x) { return x }
+        }
+        return light ? .black : .white
+    }
     var bytes: [Int] {
         let c = usingColorSpace(.sRGB) ?? self
         return [c.redComponent, c.greenComponent, c.blueComponent].map { Int(($0 * 255).rounded()) }
