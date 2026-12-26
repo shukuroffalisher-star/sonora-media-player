@@ -26,3 +26,65 @@ jobs:
           sudo apt-get install -y -qq gcc-mingw-w64 nasm meson ninja-build libz-mingw-w64-dev pkg-config >/dev/null
           sh windows/build-ffmpeg.sh ${{ matrix.arch }}
           ls -la vendor/win-${{ matrix.arch }}/lib
+  build:
+    needs: ffmpeg
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: vendor/win-x86_64
+          key: ffmpeg-x86_64-${{ hashFiles('windows/build-ffmpeg.sh') }}
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
+        with:
+          path: vendor/win-i686
+          key: ffmpeg-i686-${{ hashFiles('windows/build-ffmpeg.sh') }}
+          fail-on-cache-miss: true
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq g++-mingw-w64 libz-mingw-w64-dev nsis ffmpeg unzip >/dev/null
+      - run: sh windows/build.sh x86_64
+      - run: sh windows/build.sh i686
+      - run: |
+          makensis -V2 -DVERSION=$(cat VERSION) windows/setup.nsi
+          sh windows/media.sh build/media
+          ls -la build build/win-*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sonora
+          path: |
+            build/*-Setup.exe
+            build/win-*/*.exe
+            build/win-*/imports.txt
+            build/media
+  test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: sonora, path: build }
+      - name: Проверки 64 бита
+        timeout-minutes: 5
+        shell: cmd
+        run: build\win-x86_64\tests.exe build\media
+      - name: Проверки 32 бита
+        if: always()
+        timeout-minutes: 5
+        shell: cmd
+        run: build\win-i686\tests.exe build\media
+      - name: Живая программа
+        if: always()
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          $b = "$pwd\build"
+          & windows/tests/live.ps1 -Setup (Get-Item "$b\*-Setup.exe").FullName -Drive "$b\win-x86_64\drive.exe" -Media "$b\media" -Out "$pwd\shots"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "shots-${{ matrix.os }}", path: shots }
