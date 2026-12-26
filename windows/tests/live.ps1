@@ -11,7 +11,7 @@ $shop = Start-Process python -ArgumentList '-m', 'http.server', '8097', '--bind'
 $env:SONORA_SCENES = 'http://127.0.0.1:8097'
 $fail = 0
 function Bad($t) { Write-Host "НЕ ТАК: $t"; $script:fail++ }
-function D { & $Drive @args; if ($LASTEXITCODE) { Bad "drive $args" } }
+function D { Stop-Process -Name wsl -Force -ErrorAction SilentlyContinue; & $Drive @args; if ($LASTEXITCODE) { Bad "drive $args" } }
 function State { Get-Content "$env:SONORA_HOME\state.json" -Raw -Encoding UTF8 | ConvertFrom-Json }
 function Stats($n = 1) { Get-Content "$env:SONORA_HOME\stats.txt" -Tail $n -Encoding UTF8 }
 function Alive($t) { if (-not (Get-Process sonora -ErrorAction SilentlyContinue)) { Bad "программы нет после: $t" } }
@@ -62,7 +62,7 @@ D click 325 55 wait 300 click 325 55 wait 300 click 325 55 wait 300 click 325 55
 if ((State).settings.spectrum -ne 1) { Bad "спектр после четырёх щелчков: $((State).settings.spectrum)" }
 D right 325 55 wait 500 shot "$Out\20-spectrum-menu.png" key 0x26 key 0x0D wait 1900 shot "$Out\21-spectrum-off.png"
 if ((State).settings.spectrum -ne 3) { Bad "спектр не убрался: $((State).settings.spectrum)" }
-D click 25 154 wait 500 shot "$Out\22-spectrum-back.png" key 0x26 key 0x26 key 0x26 key 0x26 key 0x26 key 0x0D wait 1900
+D click 25 154 wait 500 shot "$Out\22-spectrum-back.png" key 0x26 key 0x26 key 0x26 key 0x26 key 0x26 key 0x26 key 0x0D wait 1900
 if ((State).settings.spectrum -ne 0) { Bad "спектр не вернулся: $((State).settings.spectrum)" }
 D key 0x31 ctrl
 Start-Process $exe "`"$Media\h264.mp4`""

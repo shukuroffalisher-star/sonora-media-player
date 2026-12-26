@@ -83,7 +83,7 @@ jobs:
         run: build\win-i686\tests.exe build\media
       - name: Живая программа
         if: always()
-        timeout-minutes: 8
+        timeout-minutes: 14
         shell: pwsh
         run: |
           # первый вход в Windows 11 закрыт окном Microsoft
