@@ -13,6 +13,7 @@ function Alive($t) { if (-not (Get-Process sonora -ErrorAction SilentlyContinue)
 Write-Host (Get-CimInstance Win32_OperatingSystem).Caption
 # чужие окна не мешают
 (New-Object -ComObject Shell.Application).MinimizeAll()
+Stop-Process -Name StartMenuExperienceHost -Force -ErrorAction SilentlyContinue # открытое меню «Пуск» перехватывает щелчки
 Start-Process $Setup '/S' -Wait
 $exe = "$env:LOCALAPPDATA\Programs\Sonora\sonora.exe"
 if (-not (Test-Path $exe)) { Bad 'не установилось'; exit 1 }
