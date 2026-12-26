@@ -43,9 +43,11 @@ struct Scene: Codable, Equatable {
     static func safe(_ name: String) -> Bool {
         !name.isEmpty && !name.hasPrefix(".") && name.unicodeScalars.allSatisfy { $0.isASCII && ($0.properties.isAlphabetic || $0.properties.numericType != nil || "-_.".unicodeScalars.contains($0)) }
     }
+    /// Убранные сцены: в списке из интернета они могут ещё быть.
+    static let retired = ["river"]
     static func parse(_ data: Data) -> [Scene]? {
         guard let list = try? JSONDecoder().decode([Scene].self, from: data) else { return nil }
-        return list.filter { s in !s.videos.isEmpty && (s.videos + [s.sound, s.preview].compactMap { $0 }).allSatisfy { safe($0.name) } }
+        return list.filter { s in !retired.contains(s.id) && !s.videos.isEmpty && (s.videos + [s.sound, s.preview].compactMap { $0 }).allSatisfy { safe($0.name) } }
     }
 }
 
@@ -63,6 +65,8 @@ final class Scenes {
     var ready: ((String) -> Void)?
 
     init() {
+        // скачанное раньше места на диске не занимает
+        for id in Scene.retired { for end in ["-1080.mp4", "-2160.mp4", ".flac", ".jpg"] { try? FileManager.default.removeItem(at: Scene.folder.appendingPathComponent(id + end)) } }
         if let d = try? Data(contentsOf: Scene.folder.appendingPathComponent("scenes.json")) { list = Scene.parse(d) ?? [] }
     }
 
