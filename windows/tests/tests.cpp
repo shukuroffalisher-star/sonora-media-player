@@ -119,6 +119,7 @@ int wmain(int n, wchar_t **a) {
             }
             if (stuck) printf("%s: картинка замерла %d раз из 40\n", utf8(f).c_str(), stuck);
             CHECK(stuck == 0);
+            CHECK(d.refused == 0);
         }
         std::atomic<bool> no{false};
         Meta m = probe(dir + L"h264.mp4");

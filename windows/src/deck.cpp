@@ -454,14 +454,18 @@ void Deck::hear() {
                 last = eof && sound.q.empty() && serial == ser && seekTo < 0;
             }
             if (!p && !last) continue;
-            avcodec_send_packet(c, p);
+            // «пока занят» значит: заберите готовое и пришлите тот же кусок ещё раз
+            int e, tries = 0;
+            do {
+                e = avcodec_send_packet(c, p);
+                while (!stop() && avcodec_receive_frame(c, a) >= 0) {
+                    double t = a->best_effort_timestamp == AV_NOPTS_VALUE ? NAN : a->best_effort_timestamp * av_q2d(c->pkt_timebase) - base;
+                    if (mixer.swr) t -= swr_get_delay(mixer.swr, kRate) / (double)kRate;
+                    if (mixer.run(a, x)) accept(t);
+                    av_frame_unref(a);
+                }
+            } while (e == AVERROR(EAGAIN) && !stop() && ++tries < 100);
             av_packet_free(&p);
-            while (!stop() && avcodec_receive_frame(c, a) >= 0) {
-                double t = a->best_effort_timestamp == AV_NOPTS_VALUE ? NAN : a->best_effort_timestamp * av_q2d(c->pkt_timebase) - base;
-                if (mixer.swr) t -= swr_get_delay(mixer.swr, kRate) / (double)kRate;
-                if (mixer.run(a, x)) accept(t);
-                av_frame_unref(a);
-            }
             if (last && !stop()) {
                 mixer.run(nullptr, x);
                 if (!x.empty()) give();
@@ -555,40 +559,44 @@ void Deck::view() {
             fin = eof && frames.q.empty() && serial == ser && seekTo < 0;
             if (!fin) continue;
         }
-        int e = avcodec_send_packet(c, p);
+        // «пока занят» значит: заберите готовое и пришлите тот же кусок ещё раз
+        int e, tries = 0;
+        do {
+            e = avcodec_send_packet(c, p);
+            while (!stop() && avcodec_receive_frame(c, v) >= 0) {
+                double t = v->best_effort_timestamp == AV_NOPTS_VALUE ? NAN : v->best_effort_timestamp * av_q2d(c->pkt_timebase) - base;
+                if (std::isnan(t)) t = std::isnan(last) ? target.load() : last + step;
+                double d = v->duration > 0 ? v->duration * av_q2d(c->pkt_timebase) : step;
+                last = t;
+                decoded = t, skipping = c->skip_frame;
+                if (!live && t + d <= target) { // до места перемотки спешим: ненужные кадры не считаем
+                    c->skip_frame = t < target - 0.3 ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
+                    av_frame_unref(v);
+                    continue;
+                }
+                // не успеваем: опоздавшие кадры не готовим, но картинка не замирает
+                double clock = out_.clock();
+                bool late = !paused && !std::isnan(clock) && t + d < clock - 0.03 && now() - given < 0.2;
+                // отстали на четверть секунды: догоняем до конца, иначе губы так и не попадут в звук
+                double lag = paused || std::isnan(clock) ? 0 : clock - t;
+                c->skip_frame = lag > (c->skip_frame == AVDISCARD_NONREF ? 0.05 : 0.25) ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
+                if (late) lost++;
+                else if (!show(v, t, d) && c->hw_device_ctx) {
+                    // видеочип подвёл: дальше считает процессор
+                    av_frame_unref(v);
+                    avcodec_free_context(&c);
+                    c = decoder(s, false);
+                    if (!c) { videoDone = true; videoSerial = ser; av_frame_free(&v), av_frame_free(&soft); sws_freeContext(sws); return; }
+                    double back = position();
+                    seek(back);
+                    break;
+                }
+                av_frame_unref(v);
+            }
+        } while (e == AVERROR(EAGAIN) && !stop() && ++tries < 100);
         av_packet_free(&p);
         packets++;
-        if (e < 0 && !fin) refused++, lastError = e;
-        while (!stop() && avcodec_receive_frame(c, v) >= 0) {
-            double t = v->best_effort_timestamp == AV_NOPTS_VALUE ? NAN : v->best_effort_timestamp * av_q2d(c->pkt_timebase) - base;
-            if (std::isnan(t)) t = std::isnan(last) ? target.load() : last + step;
-            double d = v->duration > 0 ? v->duration * av_q2d(c->pkt_timebase) : step;
-            last = t;
-            decoded = t, skipping = c->skip_frame;
-            if (!live && t + d <= target) { // до места перемотки спешим: ненужные кадры не считаем
-                c->skip_frame = t < target - 0.3 ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
-                av_frame_unref(v);
-                continue;
-            }
-            // не успеваем: опоздавшие кадры не готовим, но картинка не замирает
-            double clock = out_.clock();
-            bool late = !paused && !std::isnan(clock) && t + d < clock - 0.03 && now() - given < 0.2;
-            // отстали на четверть секунды: догоняем до конца, иначе губы так и не попадут в звук
-            double lag = paused || std::isnan(clock) ? 0 : clock - t;
-            c->skip_frame = lag > (c->skip_frame == AVDISCARD_NONREF ? 0.05 : 0.25) ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
-            if (late) lost++;
-            else if (!show(v, t, d) && c->hw_device_ctx) {
-                // видеочип подвёл: дальше считает процессор
-                av_frame_unref(v);
-                avcodec_free_context(&c);
-                c = decoder(s, false);
-                if (!c) { videoDone = true; videoSerial = ser; av_frame_free(&v), av_frame_free(&soft); sws_freeContext(sws); return; }
-                double back = position();
-                seek(back);
-                break;
-            }
-            av_frame_unref(v);
-        }
+        if (e < 0 && !fin && !stop()) refused++, lastError = e;
         if (fin && !stop()) { end = true; videoDone = true; videoSerial = ser; }
     }
     av_frame_free(&v), av_frame_free(&soft);
