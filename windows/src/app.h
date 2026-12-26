@@ -218,6 +218,8 @@ public:
     void draw();
     bool hover(const string &id) const { return id == over && (pressed.empty() || pressed == id); }
     bool stale = true;
+    double cost = 0; // сколько секунд ушло на рисование всего
+    int draws = 0;
     double drawnAt = 0;
 
 protected:

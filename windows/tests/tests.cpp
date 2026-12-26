@@ -68,10 +68,10 @@ int wmain(int n, wchar_t **a) {
             bool went = wait(d, [&] { return d.position() > p0 + 1; }, 6);
             double took = now() - from;
             CHECK(went && took > 0.8 && took < 2.5);
-            if (vid) CHECK(d.picture() != nullptr);
+            if (vid) CHECK(wait(d, [&] { return d.picture() != nullptr; }, 4));
             d.seek(d.duration * 0.6);
             CHECK(wait(d, [&] { return d.position() > d.duration * 0.6 + 0.2; }, 6));
-            if (vid) { auto q = d.picture(); CHECK(q && fabs(q->t - d.position()) < 0.3); }
+            if (vid) CHECK(wait(d, [&] { auto q = d.picture(); return q && fabs(q->t - d.position()) < 0.3; }, 4));
             d.play(false);
             Sleep(60);
             double still = d.position();

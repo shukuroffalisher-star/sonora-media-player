@@ -15,6 +15,7 @@ void View::draw() {
     paint();
     hintBubble();
     p.end();
+    cost += now() - drawnAt, draws++;
     rescan();
 }
 void View::rescan() {

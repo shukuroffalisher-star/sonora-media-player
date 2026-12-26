@@ -155,11 +155,14 @@ static void tickAll() {
     if (mainWindow.stale) mainWindow.draw();
     static bool stats = GetEnvironmentVariableW(L"SONORA_STATS", nullptr, 0) > 0;
     static double told = 0;
-    if (stats && player.deck && t - told > 1) {
+    if (stats && t - told > 1) {
         told = t;
         static string all;
-        char b[200];
-        snprintf(b, 200, "%.1f c: показано %d, потеряно %d, видеокарта %d, полный экран %d\n", player.position(), player.deck->shown(), player.deck->dropped(), (int)player.deck->onChip(), (int)stage.full);
+        char b[400];
+        Deck *d = player.deck.get();
+        snprintf(b, 400, "%.1f c: показано %d, потеряно %d, видеокарта %d, полный экран %d, рисование %.1f и %.1f мс, сцена %d, сайт %d %.1f, %s\n", player.position(), d ? d->shown() : 0, d ? d->dropped() : 0, d && d->onChip(), (int)stage.full,
+                 mainWindow.cost * 1000 / std::max(mainWindow.draws, 1), stage.cost * 1000 / std::max(stage.draws, 1), stage.scene ? stage.scene->shown() : 0, player.web != nullptr, player.web ? player.web->time : 0.0, utf8(player.message).c_str());
+        mainWindow.cost = stage.cost = mainWindow.draws = stage.draws = 0;
         all += b;
         writeFile(dataFolder() + L"\\stats.txt", all);
     }

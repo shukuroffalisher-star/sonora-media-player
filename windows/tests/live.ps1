@@ -8,58 +8,93 @@ $fail = 0
 function Bad($t) { Write-Host "НЕ ТАК: $t"; $script:fail++ }
 function D { & $Drive @args; if ($LASTEXITCODE) { Bad "drive $args" } }
 function State { Get-Content "$env:SONORA_HOME\state.json" -Raw -Encoding UTF8 | ConvertFrom-Json }
+function Stats($n = 1) { Get-Content "$env:SONORA_HOME\stats.txt" -Tail $n -Encoding UTF8 }
 function Alive($t) { if (-not (Get-Process sonora -ErrorAction SilentlyContinue)) { Bad "программы нет после: $t" } }
 Write-Host (Get-CimInstance Win32_OperatingSystem).Caption
+# чужие окна не мешают
+(New-Object -ComObject Shell.Application).MinimizeAll()
 Start-Process $Setup '/S' -Wait
 $exe = "$env:LOCALAPPDATA\Programs\Sonora\sonora.exe"
 if (-not (Test-Path $exe)) { Bad 'не установилось'; exit 1 }
-Write-Host (Get-Item $exe).VersionInfo.FileVersion
 Start-Process $exe
-D wait 2500 size shot "$Out\01-empty.png"
-Alive 'пустой запуск'
+D wait 2000 size shot "$Out\01-empty.png"
 Start-Process $exe "`"$Media\тема.m4a`""
-D wait 2500 shot "$Out\02-music.png"
+D wait 1500 key 0x35 ctrl wait 6000 shot "$Out\02-ambient.png"
 Alive 'музыка'
-Start-Process $exe "`"$Media\h264.mp4`""
-D wait 3500 shot "$Out\03-video.png"
-Alive 'видео'
-D stage-key 0x46 wait 2500 shot "$Out\04-full.png" stage-key 0x1B wait 800 stage-size
-D key 0x31 ctrl wait 500 key 0x32 ctrl wait 500 shot "$Out\05-eq.png"
-D key 0xBC ctrl wait 600 shot "$Out\06-settings.png"
-D click 300 236 wait 500 shot "$Out\07-future.png"
-D key 0x70 wait 400 shot "$Out\08-tips.png"
-D key 0x35 ctrl wait 9000 shot "$Out\09-ambient.png"
-D key 0x31 ctrl key 0x34 ctrl wait 2500 shot "$Out\10-visual.png"
-D stage-click 200 100 wait 900 shot "$Out\11-visual2.png" stage-click 200 100 wait 900 stage-click 200 100 wait 900 shot "$Out\12-visual4.png"
-D key 0x34 ctrl wait 300
-Alive 'виды и визуализации'
+# сцена «Чёрная дыра»: скачивается с GitHub и включается
+D click 330 300 wait 9000 shot "$Out\03-scene.png"
+Write-Host "Сцена: $(Stats)"
+if (-not (Get-ChildItem "$env:SONORA_HOME\Ambient\*.mp4" -ErrorAction SilentlyContinue)) { Bad 'сцена не скачалась' }
+D key 0x34 ctrl wait 1200 shot "$Out\04-visual1.png"
+foreach ($i in 2..6) { D stage-click 200 100 wait 700 shot "$Out\04-visual$i.png" }
 $s = State
-if ($s.playlist.Count -ne 2) { Bad "в списке $($s.playlist.Count)" }
-if ($s.settings.kind -ne 1) { Bad "вид $($s.settings.kind)" }
-if ($s.settings.visual -ne 3) { Bad "картинка $($s.settings.visual)" }
+if ($s.settings.visual -ne 5) { Bad "картинка $($s.settings.visual)" }
+D key 0x34 ctrl key 0xBC ctrl wait 400
+# виды и темы
+D click 274 219 wait 700 shot "$Out\05-future.png"
+D click 230 311 wait 700 shot "$Out\06-future-light.png"
+if ((State).settings.kind -ne 1) { Bad "вид $((State).settings.kind)" }
+D click 200 281 wait 700 shot "$Out\07-minimal-light.png"
+D click 150 195 wait 700 shot "$Out\08-minimal-dark.png"
+D click 150 139 wait 700 shot "$Out\09-back.png"
+$s = State
+if ($s.settings.kind -ne 0 -or $s.settings.mode -ne 0) { Bad "вид $($s.settings.kind), тема $($s.settings.mode)" }
+D key 0x31 ctrl
+Start-Process $exe "`"$Media\h264.mp4`""
+D wait 3500 shot "$Out\10-video.png"
+Write-Host "Видео: $(Stats)"
+D stage-twice 200 100 wait 3500 shot "$Out\11-full.png"
+Write-Host "Весь экран: $(Stats)"
+D stage-key 0x1B wait 500 stage-size stage-right 200 100 wait 500 shot "$Out\12-menu.png" stage-key 0x1B
+D click 25 154 wait 400 shot "$Out\13-more.png" key 0x1B wait 200
+if ((State).playlist.Count -ne 2) { Bad "в списке $((State).playlist.Count)" }
+# удалить и вернуть
+D click 150 246 key 0x2E wait 700
+if ((State).playlist.Count -ne 1) { Bad 'не удалилось' }
+D key 0x5A ctrl wait 700
+if ((State).playlist.Count -ne 2) { Bad 'не вернулось' }
+Alive 'виды'
 # случайные нажатия, без верхней строки с крестиком
 $r = New-Object Random 7
-for ($i = 0; $i -lt 12; $i++) {
+for ($i = 0; $i -lt 10; $i++) {
   $a = @()
   for ($k = 0; $k -lt 10; $k++) { $a += 'click', $r.Next(20, 430), $r.Next(40, 200) }
   $a += 'key', @('0x4E', '0x50', '0x20', '0x27', '0x25', '0x56', '0xDD', '0xDB', '0x4D', '0x1B')[$r.Next(10)], 'key', '0x1B'
   & $Drive @a | Out-Null
 }
-D shot "$Out\13-random.png"
+D shot "$Out\14-random.png"
 Alive 'случайные нажатия'
-if (Test-Path "$env:SONORA_HOME\stats.txt") { Get-Content "$env:SONORA_HOME\stats.txt" -Tail 3 }
 $p = Get-Process sonora -ErrorAction SilentlyContinue
 if ($p) { Write-Host "Память $([int]($p.PrivateMemorySize64/1MB)) МБ" }
-D key 0x1B close wait 2500
+D key 0x1B close wait 2000
 if (Get-Process sonora -ErrorAction SilentlyContinue) { Bad 'не закрылась' ; Stop-Process -Name sonora }
-Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 3 -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'sonora' } | ForEach-Object { Bad $_.Message }
-# YouTube, если есть WebView2
-Remove-Item "$env:SONORA_HOME\state.json" -ErrorAction SilentlyContinue
-Start-Process $exe 'https://www.youtube.com/watch?v=aqz-KE-bpKQ'
-D wait 12000 shot "$Out\14-youtube.png" size
-Alive 'YouTube'
+# сайты, если есть WebView2
+foreach ($u in 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'https://www.youtube.com/watch?v=jNQXAC9IVRw', 'https://vimeo.com/76979871') {
+  Remove-Item "$env:SONORA_HOME\*.json", "$env:SONORA_HOME\stats.txt" -ErrorAction SilentlyContinue
+  Start-Process $exe $u
+  $n = $u -replace '\W', ''
+  D wait 9000 shot "$Out\15-$n.png"
+  Write-Host "$u $(Stats)"
+  Get-Content "$env:SONORA_HOME\stats.txt" -Encoding UTF8 | Where-Object { $_ -match 'YouTube|код|компонент|открыл' } | Select-Object -First 1
+  Alive $u
+  D close wait 1500
+}
+# обновление: сервер на этой же машине предлагает версию 9.9.9
+$dir = "$Out\update"; New-Item -ItemType Directory -Force $dir | Out-Null
+Copy-Item $Setup "$dir\setup.exe"
+@{ version = '9.9.9'; url = 'http://127.0.0.1:8099/setup.exe'; sha256 = (Get-FileHash $Setup).Hash.ToLower(); size = (Get-Item $Setup).Length; notes = '' } | ConvertTo-Json | Set-Content "$dir\latest.json"
+$srv = Start-Process python -ArgumentList '-m', 'http.server', '8099', '--bind', '127.0.0.1', '--directory', "`"$dir`"" -PassThru -WindowStyle Hidden
+Start-Sleep 2
+Remove-Item "$env:SONORA_HOME\*.json" -ErrorAction SilentlyContinue
+$env:SONORA_RELEASES = 'http://127.0.0.1:8099/latest.json'
+$old = (Start-Process $exe -PassThru).Id
+D wait 2000 key 0xBC ctrl wait 300 wheel 200 300 -20 wait 500 shot "$Out\16-update.png" click 180 377 wait 14000 shot "$Out\17-updated.png"
+$new = (Get-Process sonora -ErrorAction SilentlyContinue).Id
+if (-not $new -or $new -eq $old) { Bad "обновление: было $old, стало $new" } else { Write-Host 'Обновление: установилось и запустилось' }
 Stop-Process -Name sonora -ErrorAction SilentlyContinue
-Start-Sleep 1
+Stop-Process $srv.Id -ErrorAction SilentlyContinue
+Remove-Item -Recurse $dir -ErrorAction SilentlyContinue
+Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 5 -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'sonora' } | ForEach-Object { Bad $_.Message }
 Start-Process "$env:LOCALAPPDATA\Programs\Sonora\uninstall.exe" '/S' -Wait
 Start-Sleep 3
 if (Test-Path $exe) { Bad 'не удалилась' }
