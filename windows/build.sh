@@ -28,7 +28,7 @@ LINK="-static -static-libgcc -static-libstdc++ -Wl,--gc-sections -Wl,--dynamicba
 
 pids=
 python3 windows/words.py "$OUT/obj/words"
-"$HOST-gcc-posix" -O2 -ffunction-sections -c Sources/CSonora/calm.c -o "$OUT/obj/calm.o"
+"$HOST-gcc-posix" -O2 -ffunction-sections -ISources/CSonora/include -c Sources/CSonora/calm.c -o "$OUT/obj/calm.o"
 for f in base sound deck paint view window stage web player ambient main; do
     "$HOST-g++-posix" $FLAGS -ffunction-sections -c "windows/src/$f.cpp" -o "$OUT/obj/$f.o" &
     pids="$pids $!"
