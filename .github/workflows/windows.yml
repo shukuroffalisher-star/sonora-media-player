@@ -1,0 +1,27 @@
+name: Windows
+on:
+  push:
+    branches: [windows, main]
+    paths: ['windows/**', '.github/workflows/windows.yml', 'VERSION']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ffmpeg:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        arch: [x86_64, i686]
+    steps:
+      - uses: actions/checkout@v4
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: vendor/win-${{ matrix.arch }}
+          key: ffmpeg-${{ matrix.arch }}-${{ hashFiles('windows/build-ffmpeg.sh') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-mingw-w64 nasm meson ninja-build libz-mingw-w64-dev pkg-config >/dev/null
+          sh windows/build-ffmpeg.sh ${{ matrix.arch }}
+          ls -la vendor/win-${{ matrix.arch }}/lib
