@@ -114,7 +114,7 @@ int wmain(int n, wchar_t **a) {
             for (int i = 0; i < 40; i++) {
                 double to = 0.5 + i * 37 % 60 / 10.0;
                 d.seek(to);
-                if (!wait(d, [&] { auto q = d.picture(); return q && fabs(q->t - d.position()) < 0.3 && fabs(q->t - to) < 2.5; }, 2)) stuck++;
+                if (!wait(d, [&] { auto q = d.picture(); return q && fabs(q->t - d.position()) < 0.3 && fabs(q->t - to) < 2.5; }, 2)) stuck++, printf("%d) %.1f: %s\n", i, to, d.inside().c_str());
                 Sleep(i % 7 * 9);
             }
             if (stuck) printf("%s: картинка замерла %d раз из 40\n", utf8(f).c_str(), stuck);

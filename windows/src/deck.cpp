@@ -535,7 +535,6 @@ void Deck::view() {
         given = now();
         return true;
     };
-    int bad = 0;
     while (!quit) {
         if (serial != ser) {
             ser = serial;
@@ -558,12 +557,14 @@ void Deck::view() {
         }
         int e = avcodec_send_packet(c, p);
         av_packet_free(&p);
-        if (e < 0 && e != AVERROR(EAGAIN) && !fin) bad++;
+        packets++;
+        if (e < 0 && !fin) refused++, lastError = e;
         while (!stop() && avcodec_receive_frame(c, v) >= 0) {
             double t = v->best_effort_timestamp == AV_NOPTS_VALUE ? NAN : v->best_effort_timestamp * av_q2d(c->pkt_timebase) - base;
             if (std::isnan(t)) t = std::isnan(last) ? target.load() : last + step;
             double d = v->duration > 0 ? v->duration * av_q2d(c->pkt_timebase) : step;
             last = t;
+            decoded = t, skipping = c->skip_frame;
             if (!live && t + d <= target) { // до места перемотки спешим: ненужные кадры не считаем
                 c->skip_frame = t < target - 0.3 ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
                 av_frame_unref(v);
@@ -595,6 +596,13 @@ void Deck::view() {
     avcodec_free_context(&c);
 }
 
+string Deck::inside() {
+    std::lock_guard<std::mutex> l(m);
+    char b[300];
+    snprintf(b, 300, "очередь %d и %d, готово %d (%.2f), сейчас %.2f, раскодировано до %.2f, пакетов %d, отказов %d (%d), конец %d %d, перемотка %d %.2f, цель %.2f, часы %.2f, пропуск %d, чип %d",
+             (int)frames.q.size(), (int)sound.q.size(), (int)ready.size(), ready.empty() ? -1 : ready.front()->t, current ? current->t : -1, decoded.load(), packets.load(), refused.load(), lastError.load(), (int)eof, (int)videoDone, serial.load(), seekTo.load(), target.load(), out_.clock(), skipping.load(), (int)chip);
+    return b;
+}
 std::shared_ptr<Picture> Deck::picture() {
     if (state != Ready || !video) return nullptr;
     double t = position();

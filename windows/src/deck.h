@@ -56,6 +56,10 @@ public:
     std::shared_ptr<Picture> picture();
     void samples(float *out, int n) { out_.samples(out, n); }
     int dropped() const { return lost; }
+    /// Что внутри, для проверок.
+    string inside();
+    std::atomic<double> decoded{-1};
+    std::atomic<int> packets{0}, refused{0}, lastError{0}, skipping{0};
     int shown() const { return drawn; }
     bool onChip() const { return chip; }
 
