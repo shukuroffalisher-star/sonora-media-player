@@ -175,7 +175,9 @@ void MainWindow::classic(Box r) {
     if (l.spectrum != Spectrum::Off) {
         Box bars{right - 74, in.y0, right, disc.y1};
         p.analyzer(bars, player.meter);
-        area({"bars", bars, L"Спектр. Щёлкните, чтобы сменить форму", [] { player.set.spectrum = (Spectrum)(((int)player.set.spectrum + 1) % 4); player.save(); }});
+        Area a{"bars", bars, L"Спектр. Щелчок меняет форму, правый щелчок убирает", [] { player.setSpectrum((Spectrum)(((int)player.set.spectrum + 1) % 3)); }};
+        a.menu = [this] { popup(h, player.spectrumMenu()); };
+        area(a);
         width -= 82;
     }
     titles({disc.x1 + 10, in.y0 + 11}, 14.5f, width, true);
@@ -563,7 +565,8 @@ void MainWindow::tipsPanel(Box r) {
         {L"S", L"Субтитры"}, {L"V", L"Визуализация, щелчок меняет картинку"}, {L"Ctrl+O", L"Открыть файлы, с Shift целую папку"}, {L"Ctrl+V", L"Открыть скопированную ссылку"},
         {L"Ctrl+1 … Ctrl+5", L"Плейлист, эквалайзер, видео, визуализация, Ambient"}, {L"Ctrl+F", L"Поиск в плейлисте"}, {L"Delete, Ctrl+Z", L"Убрать из списка и вернуть"},
         {L"Ctrl+S", L"Снимок кадра в папку «Изображения»"}, {L"Ctrl и + −", L"Весь плеер крупнее или мельче"}, {L"Правый щелчок", L"Дорожки, субтитры, скорость, таймер сна"},
-        {L"Время", L"Щёлкните по цифрам: прошло или осталось"}, {L"Кнопка «…»", L"Скорость, отрезок A-B, закладка, таймер сна"}};
+        {L"Время", L"Щёлкните по цифрам: прошло или осталось"}, {L"Кнопка «…»", L"Скорость, отрезок A-B, закладка, спектр, таймер сна"},
+        {L"Спектр", L"Щелчок меняет форму, правый щелчок убирает"}, {L"", L"Вернуть спектр: кнопка «…», «Показать спектр»"}};
     p.text(L"Подсказки и клавиши", {r.cx(), r.y0 + 13}, 11.5f, l.dim, Side::Center, 300, true);
     Box body{r.x0 + 6, r.y0 + 28, r.x1 - 6, r.y1 - 6};
     p.clip(body);

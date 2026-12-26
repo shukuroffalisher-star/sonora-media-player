@@ -176,6 +176,12 @@ private let home: URL = {
 }
 
 @Suite struct Saved {
+    @Test func clickNeverHidesSpectrum() {
+        var s = Spectrum.blocks
+        for _ in 0..<7 { s = s.next; #expect(s != .off) }
+        #expect(Spectrum.line.next == .blocks && Spectrum.off.next == .blocks)
+    }
+
     @Test func keysSwap() throws {
         var s = Settings()
         s.bind(.next, Key.named("P")!)

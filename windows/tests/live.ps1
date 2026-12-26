@@ -41,6 +41,13 @@ D click 150 195 wait 1900 shot "$Out\08-minimal-dark.png"
 D click 150 139 wait 1900 shot "$Out\09-back.png"
 $s = State
 if ($s.settings.kind -ne 0 -or $s.settings.mode -ne 0) { Bad "вид $($s.settings.kind), тема $($s.settings.mode)" }
+# спектр: щелчки его не прячут, убирает меню, возвращает «…»
+D click 325 55 wait 300 click 325 55 wait 300 click 325 55 wait 300 click 325 55 wait 1900
+if ((State).settings.spectrum -ne 1) { Bad "спектр после четырёх щелчков: $((State).settings.spectrum)" }
+D right 325 55 wait 500 shot "$Out\20-spectrum-menu.png" key 0x26 key 0x0D wait 1900 shot "$Out\21-spectrum-off.png"
+if ((State).settings.spectrum -ne 3) { Bad "спектр не убрался: $((State).settings.spectrum)" }
+D click 25 154 wait 500 shot "$Out\22-spectrum-back.png" key 0x26 key 0x26 key 0x26 key 0x26 key 0x26 key 0x0D wait 1900
+if ((State).settings.spectrum -ne 0) { Bad "спектр не вернулся: $((State).settings.spectrum)" }
 D key 0x31 ctrl
 Start-Process $exe "`"$Media\h264.mp4`""
 D wait 3500 shot "$Out\10-video.png"

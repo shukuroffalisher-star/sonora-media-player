@@ -103,10 +103,9 @@ final class PlayerView: Canvas {
         if p.look.spectrum != .off {
             let bars = CGRect(right - 74, inner.minY, right, disc.maxY)
             p.analyzer(bars, player.meter)
-            area(Area(id: "bars", rect: bars, label: "Спектр", hint: "Спектр. Щёлкните, чтобы сменить форму", click: { [unowned self] in
-                player.state.settings.spectrum = s.spectrum.next
-                player.ui.applySettings()
-            }))
+            area(Area(id: "bars", rect: bars, label: "Спектр", hint: "Спектр. Щелчок меняет форму, правый щелчок убирает", click: { [unowned self] in
+                player.set(spectrum: s.spectrum.next)
+            }, menu: { [unowned self] in popup(player.spectrumItems()) }))
             width -= 82
         }
         titles(p, P(disc.maxX + 10, inner.minY + 11), 14.5, width, n, tools: true)

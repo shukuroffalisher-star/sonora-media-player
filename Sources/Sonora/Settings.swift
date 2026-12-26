@@ -35,9 +35,10 @@ enum Spectrum: String, Codable, CaseIterable {
         }
     }
 
+    /// Щелчок по спектру меняет форму, но не прячет его: по пустому месту уже не щёлкнуть. Выключается он в настройках.
     var next: Spectrum {
-        let all = Self.allCases
-        return all[(all.firstIndex(of: self)! + 1) % all.count]
+        let all = Self.allCases.filter { $0 != .off }
+        return all[((all.firstIndex(of: self) ?? -1) + 1) % all.count]
     }
 }
 

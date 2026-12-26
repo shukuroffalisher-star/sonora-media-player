@@ -1063,6 +1063,18 @@ final class Player {
         save()
     }
 
+    func set(spectrum s: Spectrum) {
+        state.settings.spectrum = s
+        message = s == .off ? "Спектр убран. Вернуть: кнопка «…», «Показать спектр»" : ""
+        ui.applySettings()
+    }
+
+    func spectrumItems() -> [NSMenuItem] {
+        let forms = Spectrum.allCases.filter { $0 != .off }
+        return forms.map { f in Item(f.name, on: state.settings.spectrum == f) { [self] in set(spectrum: f) } }
+            + [.separator(), Item("Убрать спектр") { [self] in set(spectrum: .off) }]
+    }
+
     func moreItems(all: Bool) -> [NSMenuItem] {
         let begun = if case .start = ab { true } else { false }
         var out = [
@@ -1071,6 +1083,10 @@ final class Player {
             Item("Поставить закладку", enabled: loaded && duration > 0) { [self] in addBookmark() },
             NSMenuItem.separator(),
         ]
+        // на минималистическом виде спектра нет
+        if state.settings.kind != .minimal {
+            out += state.settings.spectrum == .off ? [Item("Показать спектр") { [self] in set(spectrum: .blocks) }] : [group("Спектр", spectrumItems())]
+        }
         // этого нет на самом плеере
         if all {
             out += [

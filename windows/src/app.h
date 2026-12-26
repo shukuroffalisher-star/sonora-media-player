@@ -130,6 +130,8 @@ public:
     string path() const { return current >= 0 && current < (int)list.size() ? list[current].path : ""; }
     wstring subtitleText() const;
     vector<MenuItem> moreMenu(bool all);
+    vector<MenuItem> spectrumMenu();
+    void setSpectrum(Spectrum s);
     vector<MenuItem> speedMenu();
     vector<MenuItem> trackMenu();
 

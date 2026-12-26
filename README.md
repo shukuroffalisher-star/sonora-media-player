@@ -5,8 +5,8 @@
 ## Скачать
 | Ваш компьютер | Файл |
 | --- | --- |
-| **Mac** с Apple Silicon, macOS 13 и новее | [**Sonora для Mac**](https://github.com/shukuroffalisher-star/sonora-media-player/releases/download/v0.4.2/Sonora-Media-Player-0.4.2.dmg) |
-| **Windows** 7, 8, 10 и 11, 32 и 64 бита | [**Sonora для Windows**](https://github.com/shukuroffalisher-star/sonora-media-player/releases/download/v0.4.2/Sonora-Media-Player-0.4.2-Setup.exe) |
+| **Mac** с Apple Silicon, macOS 13 и новее | [**Sonora для Mac**](https://github.com/shukuroffalisher-star/sonora-media-player/releases/download/v0.4.3/Sonora-Media-Player-0.4.3.dmg) |
+| **Windows** 7, 8, 10 и 11, 32 и 64 бита | [**Sonora для Windows**](https://github.com/shukuroffalisher-star/sonora-media-player/releases/download/v0.4.3/Sonora-Media-Player-0.4.3-Setup.exe) |
 
 Файл скачается сразу после щелчка. Как его открыть, написано ниже, в разделе [«Установка»](#установка).
 

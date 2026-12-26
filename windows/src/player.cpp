@@ -599,6 +599,20 @@ vector<MenuItem> Player::trackMenu() {
     }
     return m;
 }
+void Player::setSpectrum(Spectrum s) {
+    set.spectrum = s;
+    if (s == Spectrum::Off) say(L"Спектр убран. Вернуть: кнопка «…», «Показать спектр»", 8);
+    save();
+    mainWindow.repaint();
+}
+vector<MenuItem> Player::spectrumMenu() {
+    const wchar_t *names[3] = {L"Кубики", L"Столбики", L"Линия"};
+    vector<MenuItem> m;
+    for (int i = 0; i < 3; i++) m.push_back({names[i], [this, i] { setSpectrum((Spectrum)i); }, (int)set.spectrum == i});
+    m.push_back({L"-"});
+    m.push_back({L"Убрать спектр", [this] { setSpectrum(Spectrum::Off); }});
+    return m;
+}
 vector<MenuItem> Player::moreMenu(bool all) {
     bool on = duration() > 0;
     vector<MenuItem> m = trackMenu();
@@ -614,6 +628,11 @@ vector<MenuItem> Player::moreMenu(bool all) {
         m.push_back(a);
     }
     m.push_back({L"-"});
+    // на минималистическом виде спектра нет
+    if (set.kind != Kind::Minimal) {
+        if (set.spectrum == Spectrum::Off) m.push_back({L"Показать спектр", [this] { setSpectrum(Spectrum::Blocks); }});
+        else m.push_back({L"Спектр", nullptr, false, true, spectrumMenu()});
+    }
     if (all) {
         m.push_back({L"Перемешать", [this] { shuffle = !shuffle; save(); mainWindow.repaint(); }, shuffle});
         MenuItem r{L"Повтор"};
