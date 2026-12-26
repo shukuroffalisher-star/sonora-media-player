@@ -201,8 +201,8 @@ void Stage::visual(Box r) {
     }
     case 4: {
         for (int i = 0; i < 380; i++) {
-            float a = i * 2.39996f, far = 0.12f + fmodf(i * 0.61803f, 1), z = 1 - fmodf(fmodf(i * 0.7548f, 1) + travel * 0.22f, 1);
-            float x = c.x + cosf(a) * far * W * 0.12f / z, y = c.y + sinf(a) * far * W * 0.12f / z;
+            float a = i * 2.39996f, away = 0.12f + fmodf(i * 0.61803f, 1), z = 1 - fmodf(fmodf(i * 0.7548f, 1) + travel * 0.22f, 1);
+            float x = c.x + cosf(a) * away * W * 0.12f / z, y = c.y + sinf(a) * away * W * 0.12f / z;
             if (x < -9 || y < -9 || x > W + 9 || y > H + 9) continue;
             p.dot({x, y}, std::min(0.5f + (1 - z) * 2.4f * (1 + bass), 5.f), Color(i % 7 ? 0xffffff : l.accent.hex(), (1 - z)));
         }

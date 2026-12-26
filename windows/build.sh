@@ -21,7 +21,7 @@ if [ ! -d "$WV" ]; then
     echo '#include <eventtoken.h>' >"$WV/build/native/include/EventToken.h"
 fi
 
-FLAGS="-std=c++17 -O2 -Wall -Wno-unknown-pragmas -Wno-missing-field-initializers -Wno-unused-parameter -municode -DUNICODE -D_UNICODE -DNOMINMAX -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -D__STDC_FORMAT_MACROS -DVERSION=\"$V\" -I$LIB/include -isystem $WV/build/native/include"
+FLAGS="-std=gnu++17 -O2 -Wall -Wno-unknown-pragmas -Wno-missing-field-initializers -Wno-unused-parameter -municode -DUNICODE -D_UNICODE -DNOMINMAX -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -D__STDC_FORMAT_MACROS -DVERSION=\"$V\" -I$LIB/include -isystem $WV/build/native/include"
 FF="-L$LIB/lib -lavfilter -lavformat -lavcodec -lswscale -lswresample -lavutil -ldav1d -lz"
 SYS="-ld2d1 -ldwrite -lwindowscodecs -ldwmapi -lwinmm -lwinhttp -lws2_32 -lsecur32 -lcrypt32 -lncrypt -lbcrypt -lole32 -loleaut32 -luuid -lshlwapi -lshell32 -lcomdlg32 -lgdi32 -luser32 -ladvapi32 -lstrmiids"
 LINK="-static -static-libgcc -static-libstdc++ -Wl,--gc-sections -Wl,--dynamicbase -Wl,--nxcompat -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,1"
@@ -31,7 +31,9 @@ for f in base sound deck paint view window stage web player main; do
     "$HOST-g++-posix" $FLAGS -ffunction-sections -c "windows/src/$f.cpp" -o "$OUT/obj/$f.o" &
     pids="$pids $!"
 done
-for p in $pids; do wait "$p"; done
+bad=0
+for p in $pids; do wait "$p" || bad=1; done
+[ $bad = 0 ] || exit 1
 COMMAS=$(echo "$V" | tr . ,),0
 "$HOST-windres" -Iwindows "-DVERSION_COMMAS=$COMMAS" "-DVERSION_TEXT=\\\"$V\\\"" windows/sonora.rc "$OUT/obj/rc.o"
 cd "$OUT"

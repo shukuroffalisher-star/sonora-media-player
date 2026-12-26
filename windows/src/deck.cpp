@@ -163,7 +163,7 @@ bool Deck::open() {
     } else wantAudio = -1;
     if (!video && !audio) { error = L"в файле нет ни звука, ни видео"; return false; }
     if (duration > 0 && target >= duration - 0.5) target = 0;
-    if (target > 0.01) seekTo = target;
+    if (target > 0.01) seekTo = target.load();
     return true;
 }
 
@@ -176,7 +176,7 @@ void Deck::seek(double t) {
     std::lock_guard<std::mutex> l(m);
     if (duration > 0) t = std::min(t, std::max(duration - 0.1, 0.0));
     seekTo = std::max(t, 0.0);
-    target = seekTo;
+    target = seekTo.load();
     done = false;
     cv.notify_all();
 }

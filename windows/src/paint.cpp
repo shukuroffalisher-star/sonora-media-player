@@ -99,7 +99,7 @@ bool Painter::begin(HWND w, float scale) {
     return true;
 }
 void Painter::end() {
-    if (rt && rt->EndDraw(nullptr, nullptr) == D2DERR_RECREATE_TARGET) drop();
+    if (rt && rt->EndDraw(nullptr, nullptr) == (HRESULT)D2DERR_RECREATE_TARGET) drop();
 }
 ID2D1SolidColorBrush *Painter::use(Color c) {
     D2D1_COLOR_F k = {c.r, c.g, c.b, c.a};
@@ -378,9 +378,9 @@ void Painter::backdrop(Box r, float position, float energy) {
     gradient(r, Color(sky[0]), Color(sky[1]), true);
     gradient(r, Color(sky[2], 0), Color(sky[2]), false);
     clip(r);
-    float far = r.w() * 0.45f;
-    glow({r.x0 + r.w() * 0.18f, r.cy()}, far, look.accent, 0.06f + energy * 0.08f);
-    glow({r.x1 - r.w() * 0.1f, r.y0}, far, look.second, 0.06f + energy * 0.06f);
+    float away = r.w() * 0.45f;
+    glow({r.x0 + r.w() * 0.18f, r.cy()}, away, look.accent, 0.06f + energy * 0.08f);
+    glow({r.x1 - r.w() * 0.1f, r.y0}, away, look.second, 0.06f + energy * 0.06f);
     float depth = std::min(r.h() * 0.42f, 110.f), horizon = r.y1 - depth;
     for (int k = -12; k <= 12; k++) line({{r.cx() + k * r.w() * 0.03f, horizon}, {r.cx() + k * r.w() * 0.13f, r.y1}}, 1, look.second.fade(0.10f));
     float run = fmodf(position * 0.7f, 1);

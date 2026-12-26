@@ -151,18 +151,18 @@ void MainWindow::controls(Box row, float play) {
     Pt c = row.mid();
     bool on = player.playing();
     if (play > 0) round(c, play, on ? Icon::Pause : Icon::Play, on ? L"Пауза (пробел)" : L"Играть (пробел)", [] { player.toggle(); }, false, true);
-    float near1 = play > 0 ? 34 : 14, far = near1 + 26;
+    float near1 = play > 0 ? 34 : 14, away = near1 + 26;
     round({c.x - near1, c.y}, 13, Icon::Previous, L"Предыдущий (P)", [] { player.previous(); });
     round({c.x + near1, c.y}, 13, Icon::Next, L"Следующий (N)", [] { player.next(true); });
-    round({c.x - far, c.y}, 11, Icon::Stop, L"Стоп", [] { player.stop(); });
+    round({c.x - away, c.y}, 11, Icon::Stop, L"Стоп", [] { player.stop(); });
     const wchar_t *hint[3] = {L"Повтор выключен. Щёлкните: повторять весь список", L"Повторяется весь список. Щёлкните: только один трек", L"Повторяется один трек. Щёлкните: выключить повтор"};
-    round({c.x + far, c.y}, 11, player.repeat == Repeat::One ? Icon::RepeatOne : Icon::RepeatAll, hint[(int)player.repeat], [] { player.repeat = (Repeat)(((int)player.repeat + 1) % 3); player.save(); }, player.repeat != Repeat::Off);
-    round({c.x - far - 24, c.y}, 11, Icon::Shuffle, player.shuffle ? L"Треки идут вперемешку. Щёлкните: по порядку" : L"Играть вперемешку, без повторов", [] { player.shuffle = !player.shuffle; player.save(); }, player.shuffle);
+    round({c.x + away, c.y}, 11, player.repeat == Repeat::One ? Icon::RepeatOne : Icon::RepeatAll, hint[(int)player.repeat], [] { player.repeat = (Repeat)(((int)player.repeat + 1) % 3); player.save(); }, player.repeat != Repeat::Off);
+    round({c.x - away - 24, c.y}, 11, Icon::Shuffle, player.shuffle ? L"Треки идут вперемешку. Щёлкните: по порядку" : L"Играть вперемешку, без повторов", [] { player.shuffle = !player.shuffle; player.save(); }, player.shuffle);
     // «…» и рядом только то, что включено
     float x = chip("more", row.x0, c.y, L"…", L"Скорость, отрезок A-B, закладка, таймер сна и другое", [this] { popup(h, player.moreMenu(false)); }, player.sleepAt > 0 || player.sleepAfter);
     if (player.abFrom >= 0) x = chip("ab", x, c.y, player.abTo < 0 ? L"A-…" : L"A-B", player.abTo < 0 ? L"Теперь нажмите в конце отрезка" : L"Убрать повтор отрезка", [] { player.pressAB(); }, true);
-    if (player.speed != 1 && x + 30 < c.x - far - 30) chip("speed", x, c.y, shortNumber(player.speed) + L"×", L"Скорость ([ медленнее, ] быстрее)", [this] { popup(h, player.speedMenu()); });
-    volumeBar({std::max(row.x1 - 140, c.x + far + 16), c.y - 10, row.x1 - 5, c.y + 10});
+    if (player.speed != 1 && x + 30 < c.x - away - 30) chip("speed", x, c.y, shortNumber(player.speed) + L"×", L"Скорость ([ медленнее, ] быстрее)", [this] { popup(h, player.speedMenu()); });
+    volumeBar({std::max(row.x1 - 140, c.x + away + 16), c.y - 10, row.x1 - 5, c.y + 10});
 }
 void MainWindow::classic(Box r) {
     const Look &l = p.look;
