@@ -179,8 +179,8 @@ private let home: URL = {
 @Suite struct Saved {
     @Test func retiredSceneIsGone() throws {
         let one = { (id: String) in #"{"id":"\#(id)","title":"x","videos":[{"name":"\#(id)-1080.mp4","height":1080,"size":1,"sha256":""}]}"# }
-        let list = try #require(Scene.parse(Data("[\(one("rain")),\(one("river")),\(one("sea"))]".utf8)))
-        #expect(list.map(\.id) == ["rain", "sea"])
+        let list = try #require(Scene.parse(Data("[\(one("surf")),\(one("river")),\(one("rain")),\(one("cat"))]".utf8)))
+        #expect(list.map(\.id) == ["surf", "cat"])
     }
     @Test func calmMix() throws {
         #expect(calmNames.count == Int(CALM_COUNT) && calmSets.allSatisfy { $0.volumes.count == calmNames.count })
