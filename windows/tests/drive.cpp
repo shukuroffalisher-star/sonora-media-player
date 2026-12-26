@@ -35,6 +35,12 @@ int wmain(int n, wchar_t **a) {
         HWND h = target(st ? L"SonoraStage" : L"SonoraMain");
         if (!h) { printf("нет окна для %s\n", utf8(c).c_str()); return 2; }
         if (st) c = c.substr(6);
+        // чужое окно могло всплыть поверх: щелчок должен попасть в Sonora
+        if (!(GetWindowLongW(h, GWL_EXSTYLE) & WS_EX_TOPMOST)) {
+            const UINT f = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+            SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, f);
+            SetWindowPos(h, HWND_NOTOPMOST, 0, 0, 0, 0, f);
+        }
         if (c == L"size") { RECT r; GetWindowRect(h, &r); wchar_t t[300]; GetWindowTextW(h, t, 300); printf("%s %ld,%ld %ldx%ld\n", utf8(t).c_str(), r.left, r.top, r.right - r.left, r.bottom - r.top); }
         else if (c == L"close") PostMessageW(h, WM_CLOSE, 0, 0);
         else if (c == L"key") {
