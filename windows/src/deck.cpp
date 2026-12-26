@@ -45,7 +45,7 @@ static vector<Track> tracks(const AVFormatContext *f, AVMediaType type) {
         }
         Track t{(int)i, tag(s->metadata, "title"), utf8(tag(s->metadata, "language"))};
         wstring l = t.lang.empty() || t.lang == "und" ? L"" : language(t.lang);
-        if (t.name.empty()) t.name = l.empty() ? L"Дорожка " + std::to_wstring(out.size() + 1) : l;
+        if (t.name.empty()) t.name = l.empty() ? T(L"Дорожка {1}", std::to_wstring(out.size() + 1)) : l;
         else if (!l.empty()) t.name = l + L", " + t.name;
         out.push_back(t);
     }
@@ -116,11 +116,11 @@ bool Deck::open() {
     av_dict_free(&d);
     if (e >= 0) e = avformat_find_stream_info(format, nullptr);
     if (e < 0) {
-        error = e == AVERROR(ENOENT)                                        ? L"файл не найден"
-                : e == AVERROR(EACCES)                                      ? L"нет доступа к файлу"
-                : e == AVERROR_HTTP_NOT_FOUND || e == AVERROR_HTTP_OTHER_4XX ? L"по ссылке ничего нет"
-                : isLink(url)                                               ? L"ссылка не открылась, проверьте интернет"
-                                                                            : L"файл повреждён или это не музыка и не видео";
+        error = e == AVERROR(ENOENT)                                        ? T(L"файла больше нет на месте")
+                : e == AVERROR(EACCES)                                      ? T(L"нет прав прочитать этот файл")
+                : e == AVERROR_HTTP_NOT_FOUND || e == AVERROR_HTTP_OTHER_4XX ? T(L"по этой ссылке ничего нет")
+                : isLink(url)                                               ? T(L"сайт не отвечает, проверьте ссылку и интернет")
+                                                                            : T(L"файл повреждён или это не музыка и не видео");
         return false;
     }
     base = format->start_time == AV_NOPTS_VALUE ? 0 : format->start_time / (double)AV_TIME_BASE;
@@ -161,7 +161,7 @@ bool Deck::open() {
         format->streams[audioStream]->discard = AVDISCARD_DEFAULT;
         audio = true;
     } else wantAudio = -1;
-    if (!video && !audio) { error = L"в файле нет ни звука, ни видео"; return false; }
+    if (!video && !audio) { error = T(L"в файле нет звука и видео"); return false; }
     if (duration > 0 && target >= duration - 0.5) target = 0;
     if (target > 0.01) seekTo = target.load();
     return true;

@@ -66,6 +66,8 @@ public:
     float text(const wstring &s, Pt at, float size, Color c, Side side = Side::Left, float max = 100000, bool bold = false, bool mono = false);
     /// Несколько строк по центру, `at`: середина низа.
     float block(const wstring &s, Pt at, float size, Color c, float width, bool outlined);
+    /// Абзац с переносами, `at`: левый верхний угол. Возвращает высоту. Без цвета только меряет.
+    float para(const wstring &s, Pt at, float size, float width, const Color *c, Side side = Side::Left, bool bold = false);
     float measure(const wstring &s, float size, bool bold = false, bool mono = false);
     void icon(Icon i, Pt c, float s, Color k);
     void clip(Box r);
@@ -94,5 +96,7 @@ private:
 
 /// Картинка из файла или из памяти: BGRA с умноженной прозрачностью.
 struct Pixels { int w = 0, h = 0; vector<uint8_t> d; };
-bool loadImage(const wstring &file, const string &data, Pixels &out);
+bool loadImage(const wstring &file, const string &data, Pixels &out, int side = 640);
+/// Картинка видео из проводника Windows.
+bool videoPicture(const wstring &file, Pixels &out);
 bool savePng(const wstring &file, int w, int h, const uint8_t *bgra, int stride);

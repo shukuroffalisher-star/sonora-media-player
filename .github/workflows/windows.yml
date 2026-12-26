@@ -2,7 +2,7 @@ name: Windows
 on:
   push:
     branches: [windows, main]
-    paths: ['windows/**', '.github/workflows/windows.yml', 'VERSION']
+    paths: ['windows/**', 'Languages/**', 'Sources/CSonora/**', '.github/workflows/windows.yml', 'VERSION']
   workflow_dispatch:
 permissions:
   contents: read

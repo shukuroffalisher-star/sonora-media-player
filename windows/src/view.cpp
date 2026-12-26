@@ -147,14 +147,14 @@ void View::slider(const string &id, Box r, float v, const wstring &hint, std::fu
 void View::volumeBar(Box r) {
     const Look &l = p.look;
     float v = player.muted ? 0 : player.volume;
-    round({r.x0 + 9, r.cy()}, 11, v > 0 ? Icon::Speaker : Icon::Muted, L"Выключить звук (M)", [] { handleKey('M'); });
+    round({r.x0 + 9, r.cy()}, 11, v > 0 ? Icon::Speaker : Icon::Muted, T(L"Выключить звук ({mute})", L"M"), [] { handleKey('M'); });
     Box g{r.x0 + 27, r.y0, r.x1, r.y1};
     Box line{g.x0, g.cy() - 1.5f, g.x1, g.cy() + 1.5f};
     float x = g.x0 + g.w() * v;
     p.fill(line, 2, l.idle);
     p.fill({line.x0, line.y0, x, line.y1}, 2, l.kind == Kind::Future ? l.accent : l.text);
     p.dot({x, g.cy()}, hover("volume") || pressed == "volume" ? 5.5f : 4.5f, l.text);
-    Area a{"volume", g.inset(-5, 0), L"Громкость " + std::to_wstring((int)lroundf(v * 100)) + L" %"};
+    Area a{"volume", g.inset(-5, 0), T(L"Громкость {1}%", std::to_wstring((int)lroundf(v * 100)))};
     a.drag = [g](int, Pt q) { player.setVolume((q.x - g.x0) / g.w()); };
     area(a);
 }
@@ -210,9 +210,9 @@ void View::waveBar(Box r, bool slim) {
             string id = "flag" + std::to_string(i);
             float s = hover(id) ? 1 : 0.75f;
             p.shape({{c.x, c.y - 6 * s}, {c.x + 5 * s, c.y + 3 * s}, {c.x - 5 * s, c.y + 3 * s}}, hover(id) ? l.accent : l.text);
-            Area a{id, Box::at(c, 14, 12), L"Закладка " + clockText(t) + L". Правый щелчок удаляет", [t] { player.seek(t); }};
+            Area a{id, Box::at(c, 14, 12), T(L"Закладка {1}. Правый щелчок удаляет", clockText(t)), [t] { player.seek(t); }};
             HWND w = h;
-            a.menu = [t, w] { popup(w, {{L"Удалить закладку " + clockText(t), [t] { auto &v = player.marks[player.path()]; v.erase(std::remove(v.begin(), v.end(), t), v.end()); player.save(); mainWindow.repaint(); }}}); };
+            a.menu = [t, w] { popup(w, {{T(L"Удалить закладку {1}", clockText(t)), [t] { auto &v = player.marks[player.path()]; v.erase(std::remove(v.begin(), v.end(), t), v.end()); player.save(); mainWindow.repaint(); }}}); };
             area(a);
         }
     if (over || pressed == "wave") {

@@ -1,6 +1,7 @@
 // Проверки без окон. Первый аргумент: папка с образцами.
 #include "../src/deck.h"
 #include "../src/paint.h"
+#include "../../Sources/CSonora/include/calm.h"
 #include <cstdio>
 
 static int bad = 0, all = 0;
@@ -30,6 +31,24 @@ int wmain(int n, wchar_t **a) {
     CHECK(clockText(3725) == L"1:02:05" && clockText(NAN) == L"0:00" && clockText(-5) == L"0:00");
     CHECK(isVideoFile(L"C:\\x\\A.MKV") && !isVideoFile(L"a.mp3") && isMediaFile(L"a.FLAC") && !isMediaFile(L"a.txt") && !isMediaFile(L"mp3"));
     CHECK(decodeText("\xCF\xF0\xE8\xE2\xE5\xF2") == "Привет" && decodeText(string("\xFF\xFE\x1F\x04", 4)) == "П" && decodeText("Привет") == "Привет");
+    // переводы: вставки попадают на свои места, а без перевода остаётся русский
+    CHECK(T(L"{1} из {2}", L"3", L"7") == L"3 из 7" && T(L"Плейлист") == L"Плейлист");
+    CHECK(setWords("{\"{1} из {2}\":\"{2} / {1}\",\"Скорость ({slower} медленнее, {faster} быстрее)\":\"{faster} fast, {slower} slow\"}"));
+    CHECK(T(L"{1} из {2}", L"3", L"7") == L"7 / 3" && T(L"Скорость ({slower} медленнее, {faster} быстрее)", L"[", L"]") == L"] fast, [ slow");
+    CHECK(!setWords("[]"));
+    setWords("{}");
+    CHECK(isPhotoFile(L"a.JPG") && !isPhotoFile(L"a.mp4") && isPhotoFile(L"b.heic"));
+    // фоновые звуки: каждый слышен, без перегрузки
+    for (int k = 0; k < CALM_COUNT; k++) {
+        Calm *c = calm_new(7);
+        calm_volume(c, k, 1);
+        float b[2 * 960], top = 0;
+        double sum = 0;
+        for (int i = 0; i < 400 && sum < 1; i++) { calm_render(c, b, 960); for (float v : b) sum += v * v, top = std::max(top, std::isfinite(v) ? fabsf(v) : 99.f); }
+        if (!(sum > 0.05 && top <= 1.2f)) printf("звук %d: %.3f, пик %.2f\n", k, sum, top);
+        CHECK(sum > 0.05 && top <= 1.2f);
+        calm_free(c);
+    }
     // цвета: любой выбранный читается
     for (int kind = 0; kind < 3; kind++) for (int light = 0; light < 2; light++) for (int c : {0x1d3c5f, 0, 0xffffff, 0x0000ff, 0x280000, 0xfff000, 0x808080}) {
         Look l = makeLook((Kind)kind, light, c);
@@ -58,7 +77,12 @@ int wmain(int n, wchar_t **a) {
         GetSystemInfo(&si);
         printf("Процессоров %lu\n", si.dwNumberOfProcessors);
         wstring dir = wstring(a[1]) + L"\\";
-        CHECK(sha256(dir + L"нет такого") == "");
+        CHECK(sha256(dir + L"нет такого") == "" && fileSize(dir + L"нет такого") == -1);
+        Pixels px;
+        CHECK(loadImage(dir + L"scenes\\p1.jpg", "", px, 400) && px.w == 400 && px.h == 225 && px.d.size() == 400 * 225 * 4);
+        vector<string> found;
+        collect(dir + L"scenes", found, isPhotoFile);
+        CHECK(found.size() == 4);
         for (const wchar_t *name : {L"h264.mp4", L"hevc.mkv", L"av1.mkv", L"vp9.webm", L"mpeg4.avi", L"тема.m4a", L"tone.mp3", L"tone.flac", L"tone.opus", L"tone.wma"}) {
             bool vid = isVideoFile(name);
             DeckOptions o;
@@ -103,7 +127,7 @@ int wmain(int n, wchar_t **a) {
             fflush(stdout);
         }
         { Deck d(utf8(dir + L"broken.mp4"), {}); CHECK(wait(d, [&] { return d.state != Deck::Opening; }) && d.state == Deck::Failed && !d.error.empty()); }
-        { Deck d(utf8(dir + L"нет.mp4"), {}); CHECK(wait(d, [&] { return d.state != Deck::Opening; }) && d.error == L"файл не найден"); }
+        { Deck d(utf8(dir + L"нет.mp4"), {}); CHECK(wait(d, [&] { return d.state != Deck::Opening; }) && d.error == L"файла больше нет на месте"); }
         for (int i = 0; i < 25; i++) { Deck d(utf8(dir + L"h264.mp4"), {}); if (i % 2) Sleep(i * 6); d.seek(i % 5); } // быстрое закрытие
         { Deck d(utf8(dir + L"h264.mp4"), {}); wait(d, [&] { return d.state == Deck::Ready; }); for (int i = 0; i < 60; i++) d.seek((i * 7 % 10) * 0.8), Sleep(7); d.seek(3); CHECK(wait(d, [&] { auto q = d.picture(); return q && q->t > 2.8 && q->t < 5; })); }
         for (const wchar_t *f : {L"h264.mp4", L"hevc.mkv"}) { // после каждой перемотки картинка появляется

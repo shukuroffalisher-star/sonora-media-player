@@ -111,11 +111,10 @@ void Web::run(const string &js) { if (impl->view) impl->view->ExecuteScript(wide
 void Web::poll() {
     if (impl->broken) {
         failed = true;
-        trouble = L"Для этого видео нужен компонент Microsoft WebView2";
+        trouble = T(L"Для этого видео нужен компонент Microsoft WebView2");
         impl->broken = false;
         post([] {
-            if (MessageBoxW(mainWindow.h, L"Чтобы показывать YouTube и похожие сайты прямо в Sonora, нужен бесплатный компонент Microsoft WebView2. "
-                                          L"Музыка и видео с диска работают и без него.\n\nОткрыть страницу загрузки Microsoft?", L"Sonora Media Player", MB_YESNO | MB_ICONINFORMATION) == IDYES)
+            if (MessageBoxW(mainWindow.h, T(L"Чтобы показывать YouTube и похожие сайты прямо в Sonora, нужен бесплатный компонент Microsoft WebView2. Музыка и видео с диска работают и без него. Открыть страницу загрузки Microsoft?").c_str(), L"Sonora Media Player", MB_YESNO | MB_ICONINFORMATION) == IDYES)
                 openPage("https://developer.microsoft.com/microsoft-edge/webview2/");
         });
         return;
@@ -134,7 +133,7 @@ void Web::poll() {
                 int x = (int)j["x"].number();
                 if (x) {
                     failed = true;
-                    trouble = x == -1 ? L"Сайт не отвечает, проверьте интернет" : x == 101 || x == 150 ? L"YouTube не разрешает показывать это видео вне сайта" : x == 100 ? L"Видео удалено или закрыто" : L"Это видео не открылось, код " + std::to_wstring(x);
+                    trouble = x == -1 ? T(L"Сервис не отвечает, проверьте интернет") : x == 101 || x == 150 ? T(L"YouTube не разрешает показывать это видео вне сайта") : x == 100 ? T(L"Видео недоступно") : T(L"Видео недоступно") + L", " + std::to_wstring(x);
                 }
             }
         }

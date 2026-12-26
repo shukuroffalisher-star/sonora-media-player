@@ -4,6 +4,11 @@ $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 New-Item -ItemType Directory -Force $Out | Out-Null
 $env:SONORA_HOME = "$Out\home"; $env:SONORA_STATS = '1'
+function Home($dir, $json) { New-Item -ItemType Directory -Force $dir | Out-Null; [IO.File]::WriteAllText("$dir\state.json", $json) }
+Home $env:SONORA_HOME '{"settings":{"language":"ru"}}'
+# сцены раздаёт эта же машина
+$shop = Start-Process python -ArgumentList '-m', 'http.server', '8097', '--bind', '127.0.0.1', '--directory', "`"$Media\scenes`"" -PassThru -WindowStyle Hidden
+$env:SONORA_SCENES = 'http://127.0.0.1:8097'
 $fail = 0
 function Bad($t) { Write-Host "НЕ ТАК: $t"; $script:fail++ }
 function D { & $Drive @args; if ($LASTEXITCODE) { Bad "drive $args" } }
@@ -23,10 +28,21 @@ D wait 2000 size shot "$Out\01-empty.png"
 Start-Process $exe "`"$Media\тема.m4a`""
 D dismiss 'Get Started' wait 1500 click 230 14 wait 200 key 0x35 ctrl wait 6000 shot "$Out\02-ambient.png"
 Alive 'музыка'
-# сцена «Чёрная дыра»: скачивается с GitHub и включается
-D click 330 300 wait 9000 shot "$Out\03-scene.png"
+# первая сцена: скачивается, включается, поверх неё приветствие
+D click 100 345 wait 5000 shot "$Out\03-greeting.png" stage-key 0x0D wait 1500 shot "$Out\03-scene.png"
 Write-Host "Сцена: $(Stats)"
 if (-not (Get-ChildItem "$env:SONORA_HOME\Ambient\*.mp4" -ErrorAction SilentlyContinue)) { Bad 'сцена не скачалась' }
+if ((State).settings.scene -ne 'first') { Bad "сцена $((State).settings.scene)" }
+# фотоальбом
+D click 105 218 wait 400 click 100 345 wait 5000 shot "$Out\03-album.png"
+if ((State).settings.scene -ne 'ph') { Bad "альбом $((State).settings.scene)" }
+if ((Get-ChildItem "$env:SONORA_HOME\Ambient\p4.jpg" -ErrorAction SilentlyContinue).Length -lt 1000) { Bad 'альбом не скачался' }
+D stage-right 200 100 wait 500 shot "$Out\03-album-menu.png" stage-key 0x1B
+# фоновые звуки
+D key 0x36 ctrl wait 400 click 60 218 wait 1000 drag 240 292 330 292 wait 1900 shot "$Out\03-calm.png"
+if (-not ((State).calm.volume -gt 0.4)) { Bad "громкость звуков $((State).calm.volume)" }
+D wheel 200 320 -20 wait 500 shot "$Out\03-calm-end.png" key 0x35 ctrl wait 300
+Alive 'фоновые звуки'
 D key 0x34 ctrl wait 1200 shot "$Out\04-visual1.png"
 foreach ($i in 2..6) { D stage-click 200 100 wait 1900 shot "$Out\04-visual$i.png" }
 $s = State
@@ -77,6 +93,18 @@ $p = Get-Process sonora -ErrorAction SilentlyContinue
 if ($p) { Write-Host "Память $([int]($p.PrivateMemorySize64/1MB)) МБ" }
 D key 0x1B close wait 2000
 if (Get-Process sonora -ErrorAction SilentlyContinue) { Bad 'не закрылась' ; Stop-Process -Name sonora }
+# первый запуск и другие языки: окна влезают, переводы на месте
+foreach ($c in 'en', 'de', 'ar', 'ja', 'hi') {
+  $env:SONORA_HOME = "$Out\lang-$c"
+  if ($c -eq 'en') { Remove-Item -Recurse $env:SONORA_HOME -ErrorAction SilentlyContinue } else { Home $env:SONORA_HOME "{`"settings`":{`"language`":`"$c`"},`"window`":{`"panel`":0}}" }
+  Start-Process $exe
+  if ($c -eq 'en') { D wait 2500 shot "$Out\30-$c-welcome.png" }
+  D wait 1500 key 0x35 ctrl wait 2500 shot "$Out\30-$c-ambient.png" key 0x36 ctrl wait 500 shot "$Out\30-$c-calm.png" key 0xBC ctrl wait 500 wheel 200 300 -5 wait 300 shot "$Out\30-$c-settings.png"
+  Alive "язык $c"
+  D close wait 1500
+}
+Stop-Process $shop.Id -ErrorAction SilentlyContinue
+Home "$Out\home32" '{"settings":{"language":"ru"}}'
 # 32-битная программа отдельно: установщик здесь ставит 64-битную
 $x86 = Join-Path (Split-Path (Split-Path $Drive)) 'win-i686\sonora.exe'
 $env:SONORA_HOME = "$Out\home32"
@@ -99,6 +127,7 @@ Remove-Item -Recurse -Force "$Out\edge" -ErrorAction SilentlyContinue
 # сайты, если есть WebView2
 foreach ($u in 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'https://www.youtube.com/watch?v=jNQXAC9IVRw', 'https://vimeo.com/76979871') {
   Remove-Item "$env:SONORA_HOME\*.json", "$env:SONORA_HOME\stats.txt" -ErrorAction SilentlyContinue
+  Home $env:SONORA_HOME '{"settings":{"language":"ru"}}'
   Start-Process $exe $u
   $n = $u -replace '\W', ''
   D wait 9000 shot "$Out\15-$n.png"
@@ -114,6 +143,7 @@ Copy-Item $Setup "$dir\setup.exe"
 $srv = Start-Process python -ArgumentList '-m', 'http.server', '8099', '--bind', '127.0.0.1', '--directory', "`"$dir`"" -PassThru -WindowStyle Hidden
 Start-Sleep 2
 Remove-Item "$env:SONORA_HOME\*.json" -ErrorAction SilentlyContinue
+Home $env:SONORA_HOME '{"settings":{"language":"ru"}}'
 $env:SONORA_RELEASES = 'http://127.0.0.1:8099/latest.json'
 $old = (Start-Process $exe -PassThru).Id
 D wait 2000 click 230 14 wait 300 key 0xBC ctrl wait 300 wheel 200 300 -20 wait 500 shot "$Out\16-update.png" click 180 377 wait 14000 shot "$Out\17-updated.png"

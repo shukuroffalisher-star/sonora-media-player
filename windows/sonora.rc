@@ -1,4 +1,5 @@
 #include <winver.h>
+#include "words.rc"
 #pragma code_page(65001)
 SONORA ICON "sonora.ico"
 1 24 "sonora.manifest"

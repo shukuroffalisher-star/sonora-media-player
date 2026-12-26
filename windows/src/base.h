@@ -21,6 +21,16 @@ using std::string;
 using std::vector;
 using std::wstring;
 
+/// Текст на языке программы. Ключ: сам русский текст, {1} и {2} заменяются на `a` и `b`.
+const wstring &T(const wstring &key);
+wstring T(const wstring &key, const wstring &a, const wstring &b = L"");
+struct Language { const char *code; const wchar_t *name; };
+extern const vector<Language> languages;
+/// Читает переводы, один раз при запуске. Пустой код: язык Windows.
+void loadWords(const string &code);
+bool setWords(const string &json);
+extern string wordsLanguage;
+
 wstring wide(const string &s);
 string utf8(const wstring &s);
 wstring lower(wstring s);
@@ -31,6 +41,7 @@ wstring shortNumber(double x);
 /// Папка с настройками: %APPDATA%\Sonora или SONORA_HOME.
 wstring dataFolder();
 bool exists(const wstring &path);
+double fileSize(const wstring &path); // или -1
 bool readFile(const wstring &path, string &out);
 /// Сначала во временный файл, потом на место: при сбое старый файл цел.
 bool writeFile(const wstring &path, const string &data);
@@ -91,6 +102,9 @@ int secondsIn(const string &s);
 bool isVideoFile(const wstring &path);
 bool isMediaFile(const wstring &path);
 bool isPlaylistFile(const wstring &path);
+bool isPhotoFile(const wstring &path);
+/// Содержимое папки по порядку: «Серия 2» раньше, чем «Серия 10».
+void collect(const wstring &path, vector<string> &out, bool (*wanted)(const wstring &), int deep = 0);
 /// «0.10.0» новее, чем «0.9.1».
 bool newer(const string &a, const string &b);
 /// Текст в любой частой кодировке переводит в UTF-8.

@@ -70,7 +70,7 @@ struct Scene: Codable, Equatable {
         !name.isEmpty && !name.hasPrefix(".") && name.unicodeScalars.allSatisfy { $0.isASCII && ($0.properties.isAlphabetic || $0.properties.numericType != nil || "-_.".unicodeScalars.contains($0)) }
     }
     /// Убранные сцены: в списке из интернета они могут ещё быть.
-    static let retired = ["river", "fireplace", "blackhole", "aurora", "snow", "fireflies", "candle"]
+    static let retired = ["river", "fireplace", "blackhole", "aurora", "snow", "fireflies", "candle", "campfire", "milkyway", "moon", "rain", "sea", "stars"]
     static func parse(_ data: Data) -> [Scene]? {
         guard let list = try? JSONDecoder().decode([Scene].self, from: data) else { return nil }
         return list.filter { s in !retired.contains(s.id) && (!s.videos.isEmpty || s.album) && (s.videos + (s.photos ?? []) + [s.sound, s.preview].compactMap { $0 }).allSatisfy { safe($0.name) } }

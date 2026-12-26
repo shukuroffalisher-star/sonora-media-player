@@ -1,5 +1,7 @@
 #include "paint.h"
 
+#include <shlobj.h>
+
 #include <initguid.h>
 #include <wincodec.h>
 
@@ -250,6 +252,19 @@ float Painter::block(const wstring &s, Pt at, float size, Color c, float width, 
     return m.height;
 }
 
+float Painter::para(const wstring &s, Pt at, float size, float width, const Color *c, Side side, bool bold) {
+    IDWriteTextFormat *f = format(size, bold, false);
+    IDWriteTextLayout *l = nullptr;
+    if (!f || s.empty() || FAILED(writer()->CreateTextLayout(s.c_str(), (UINT32)s.size(), f, std::max(width, 10.f), 10000, &l))) return 0;
+    l->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
+    if (side == Side::Center) l->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+    DWRITE_TEXT_METRICS m = {};
+    l->GetMetrics(&m);
+    if (c) rt->DrawTextLayout({at.x, at.y}, l, use(*c), D2D1_DRAW_TEXT_OPTIONS_NONE);
+    l->Release();
+    return m.height;
+}
+
 // значки
 
 void Painter::icon(Icon i, Pt c, float s, Color k) {
@@ -465,7 +480,18 @@ static IWICImagingFactory *imaging() {
     }();
     return f;
 }
-bool loadImage(const wstring &file, const string &data, Pixels &out) {
+/// Как повёрнут снимок с телефона.
+static WICBitmapTransformOptions turned(IWICBitmapFrameDecode *frame) {
+    IWICMetadataQueryReader *q = nullptr;
+    PROPVARIANT v;
+    PropVariantInit(&v);
+    int o = 1;
+    if (SUCCEEDED(frame->GetMetadataQueryReader(&q)) && SUCCEEDED(q->GetMetadataByName(L"/app1/ifd/{ushort=274}", &v)) && v.vt == VT_UI2) o = v.uiVal;
+    PropVariantClear(&v);
+    drop1(q);
+    return o == 3 ? WICBitmapTransformRotate180 : o == 6 ? WICBitmapTransformRotate90 : o == 8 ? WICBitmapTransformRotate270 : WICBitmapTransformRotate0;
+}
+bool loadImage(const wstring &file, const string &data, Pixels &out, int side) {
     IWICImagingFactory *f = imaging();
     if (!f) return false;
     IWICStream *s = nullptr;
@@ -474,6 +500,8 @@ bool loadImage(const wstring &file, const string &data, Pixels &out) {
     IWICBitmapSource *src = nullptr;
     IWICFormatConverter *c = nullptr;
     IWICBitmapScaler *scale = nullptr;
+    IWICBitmap *whole = nullptr;
+    IWICBitmapFlipRotator *rot = nullptr;
     bool ok = false;
     if (!file.empty()) f->CreateDecoderFromFilename(file.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &d);
     else if (SUCCEEDED(f->CreateStream(&s)) && SUCCEEDED(s->InitializeFromMemory((BYTE *)data.data(), (DWORD)data.size())))
@@ -482,9 +510,14 @@ bool loadImage(const wstring &file, const string &data, Pixels &out) {
     if (d && SUCCEEDED(d->GetFrame(0, &frame)) && SUCCEEDED(frame->GetSize(&w, &h)) && w && h) {
         src = frame;
         UINT big = std::max(w, h);
-        if (big > 640 && SUCCEEDED(f->CreateBitmapScaler(&scale))) {
-            w = std::max(1u, w * 640 / big), h = std::max(1u, h * 640 / big);
+        if (big > (UINT)side && SUCCEEDED(f->CreateBitmapScaler(&scale))) {
+            w = std::max(1u, (UINT)((double)w * side / big)), h = std::max(1u, (UINT)((double)h * side / big));
             if (SUCCEEDED(scale->Initialize(frame, w, h, WICBitmapInterpolationModeFant))) src = scale; else frame->GetSize(&w, &h);
+        }
+        WICBitmapTransformOptions way = file.empty() ? WICBitmapTransformRotate0 : turned(frame);
+        if (way != WICBitmapTransformRotate0) {
+            // повороту нужны готовые точки, иначе он читает файл заново на каждую строку
+            if (SUCCEEDED(f->CreateBitmapFromSource(src, WICBitmapCacheOnLoad, &whole)) && SUCCEEDED(f->CreateBitmapFlipRotator(&rot)) && SUCCEEDED(rot->Initialize(whole, way))) src = rot, src->GetSize(&w, &h);
         }
         if (SUCCEEDED(f->CreateFormatConverter(&c)) && SUCCEEDED(c->Initialize(src, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom))) {
             out.w = (int)w, out.h = (int)h;
@@ -492,7 +525,26 @@ bool loadImage(const wstring &file, const string &data, Pixels &out) {
             ok = SUCCEEDED(c->CopyPixels(nullptr, w * 4, (UINT)out.d.size(), out.d.data()));
         }
     }
-    drop1(c), drop1(scale), drop1(frame), drop1(d), drop1(s);
+    drop1(c), drop1(rot), drop1(whole), drop1(scale), drop1(frame), drop1(d), drop1(s);
+    return ok;
+}
+bool videoPicture(const wstring &file, Pixels &out) {
+    IShellItemImageFactory *f = nullptr;
+    HBITMAP b = nullptr;
+    bool ok = false;
+    if (SUCCEEDED(SHCreateItemFromParsingName(file.c_str(), nullptr, __uuidof(IShellItemImageFactory), (void **)&f)) && SUCCEEDED(f->GetImage({480, 270}, SIIGBF_THUMBNAILONLY, &b))) {
+        BITMAP i = {};
+        GetObjectW(b, sizeof i, &i);
+        BITMAPINFO m = {};
+        m.bmiHeader = {sizeof(BITMAPINFOHEADER), i.bmWidth, -abs(i.bmHeight), 1, 32, BI_RGB};
+        out.w = i.bmWidth, out.h = abs(i.bmHeight), out.d.resize((size_t)out.w * out.h * 4);
+        HDC d = GetDC(nullptr);
+        ok = out.w > 0 && GetDIBits(d, b, 0, out.h, out.d.data(), &m, DIB_RGB_COLORS) > 0;
+        ReleaseDC(nullptr, d);
+        for (size_t k = 3; k < out.d.size(); k += 4) out.d[k] = 255;
+        DeleteObject(b);
+    }
+    drop1(f);
     return ok;
 }
 bool savePng(const wstring &file, int w, int h, const uint8_t *px, int stride) {

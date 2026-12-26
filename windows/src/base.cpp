@@ -4,6 +4,54 @@
 #include <wincrypt.h>
 #include <winhttp.h>
 
+const vector<Language> languages = {
+    {"ru", L"Русский"}, {"en", L"English"}, {"de", L"Deutsch"}, {"es", L"Español"}, {"fr", L"Français"}, {"it", L"Italiano"}, {"pt", L"Português"}, {"nl", L"Nederlands"}, {"pl", L"Polski"},
+    {"uk", L"Українська"}, {"tr", L"Türkçe"}, {"ar", L"العربية"}, {"hi", L"हिन्दी"}, {"id", L"Bahasa Indonesia"}, {"vi", L"Tiếng Việt"}, {"ja", L"日本語"}, {"ko", L"한국어"}, {"zh", L"简体中文"}};
+string wordsLanguage = "ru";
+static std::map<wstring, wstring> words;
+const wstring &T(const wstring &key) {
+    auto k = words.find(key);
+    return k == words.end() ? key : k->second;
+}
+wstring T(const wstring &key, const wstring &a, const wstring &b) {
+    const wstring &s = T(key);
+    wstring out;
+    for (size_t i = 0; i < s.size(); i++) {
+        size_t e = s[i] == L'{' ? s.find(L'}', i) : wstring::npos;
+        if (e == wstring::npos) { out += s[i]; continue; }
+        wstring name = s.substr(i + 1, e - i - 1);
+        out += name == L"2" || name == L"faster" ? b : a;
+        i = e;
+    }
+    return out;
+}
+bool setWords(const string &text) {
+    Json j;
+    if (!Json::parse(text, j) || j.type != Json::Object) return false;
+    words.clear();
+    for (auto &p : j.o) words[wide(p.first)] = wide(p.second.text());
+    return true;
+}
+void loadWords(const string &want) {
+    string code = want;
+    if (code.empty()) {
+        wchar_t b[20] = L"";
+        GetLocaleInfoW(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT), LOCALE_SISO639LANGNAME, b, 20);
+        code = utf8(b);
+        if (code == "be" || code == "kk" || code == "ky" || code == "tg" || code == "uz") code = "ru";
+    }
+    bool known = false;
+    for (auto &l : languages) known = known || code == l.code;
+    if (!known) code = "en";
+    wordsLanguage = code;
+    if (code == "ru") return;
+    wstring upper = wide(code);
+    CharUpperBuffW(&upper[0], (DWORD)upper.size());
+    HRSRC r = FindResourceW(nullptr, (L"LANG_" + upper).c_str(), (LPCWSTR)RT_RCDATA);
+    HGLOBAL g = r ? LoadResource(nullptr, r) : nullptr;
+    if (!g || !setWords(string((const char *)LockResource(g), SizeofResource(nullptr, r)))) wordsLanguage = "ru";
+}
+
 wstring wide(const string &s) {
     if (s.empty()) return L"";
     int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0);
@@ -56,6 +104,10 @@ wstring dataFolder() {
         return f;
     }();
     return folder;
+}
+double fileSize(const wstring &p) {
+    WIN32_FILE_ATTRIBUTE_DATA d;
+    return GetFileAttributesExW(p.c_str(), GetFileExInfoStandard, &d) ? d.nFileSizeHigh * 4294967296.0 + d.nFileSizeLow : -1;
 }
 bool exists(const wstring &p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
 bool readFile(const wstring &p, string &out) {
@@ -310,7 +362,7 @@ wstring fetchFile(const string &url, const wstring &to, double size, const strin
     if (cut != wstring::npos) SHCreateDirectoryExW(nullptr, to.substr(0, cut).c_str(), nullptr);
     wstring temp = to + L".part";
     HANDLE h = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
-    if (h == INVALID_HANDLE_VALUE) return L"не удалось сохранить файл, проверьте место на диске";
+    if (h == INVALID_HANDLE_VALUE) return T(L"не удалось сохранить файл, проверьте место на диске");
     double got = 0, told = 0;
     bool full = false;
     int code = httpGet(url, [&](const char *d, size_t n) {
@@ -323,11 +375,11 @@ wstring fetchFile(const string &url, const wstring &to, double size, const strin
     CloseHandle(h);
     wstring trouble;
     if (cancel && *cancel) trouble = L"отмена";
-    else if (full) trouble = L"не удалось сохранить файл, проверьте место на диске";
-    else if (!code) trouble = L"файл не скачался, проверьте интернет";
-    else if (code != 200) trouble = L"файл не скачался, сервер ответил " + std::to_wstring(code);
-    else if (sha256(temp) != sum) trouble = L"файл повреждён, контрольная сумма не совпала";
-    else if (!MoveFileExW(temp.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING)) trouble = L"не удалось сохранить файл, проверьте место на диске";
+    else if (full) trouble = T(L"не удалось сохранить файл, проверьте место на диске");
+    else if (!code) trouble = T(L"файл не скачался, проверьте интернет");
+    else if (code != 200) trouble = T(L"файл не скачался, сервер ответил {1}", std::to_wstring(code));
+    else if (sha256(temp) != sum) trouble = T(L"файл повреждён, контрольная сумма не совпала");
+    else if (!MoveFileExW(temp.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING)) trouble = T(L"не удалось сохранить файл, проверьте место на диске");
     if (!trouble.empty()) DeleteFileW(temp.c_str());
     return trouble;
 }
@@ -467,7 +519,7 @@ static string unescape(const string &s) {
 }
 wstring linkTitle(const string &link) {
     Embed e = embed(link);
-    if (e.kind) return L"Видео с " + wide(e.service);
+    if (e.kind) return T(L"Видео с {1}", wide(e.service));
     Url u(link);
     return !u.ok ? wide(link) : u.path.empty() ? wide(u.host) : wide(unescape(u.path.back()));
 }
@@ -564,4 +616,29 @@ string decodeText(const string &raw) {
     wstring w(m, 0);
     MultiByteToWideChar(page, 0, raw.data(), (int)n, &w[0], m);
     return utf8(w);
+}
+
+bool isPhotoFile(const wstring &p) {
+    static const std::set<wstring> all = {L"jpg", L"jpeg", L"png", L"bmp", L"tif", L"tiff", L"gif", L"webp", L"heic", L"heif", L"avif"};
+    return all.count(ending(p)) > 0;
+}
+void collect(const wstring &p, vector<string> &out, bool (*wanted)(const wstring &), int deep) {
+    DWORD a = GetFileAttributesW(p.c_str());
+    if (a != INVALID_FILE_ATTRIBUTES && a & FILE_ATTRIBUTE_DIRECTORY) {
+        if (deep > 12) return;
+        WIN32_FIND_DATAW d;
+        HANDLE h = FindFirstFileW((p + L"\\*").c_str(), &d);
+        if (h == INVALID_HANDLE_VALUE) return;
+        vector<wstring> names;
+        do {
+            wstring n = d.cFileName;
+            if (n != L"." && n != L".." && !(d.dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_REPARSE_POINT))) names.push_back(n);
+        } while (FindNextFileW(h, &d));
+        FindClose(h);
+        // «Серия 2» раньше, чем «Серия 10»
+        std::sort(names.begin(), names.end(), [](const wstring &x, const wstring &y) {
+            return CompareStringW(LOCALE_USER_DEFAULT, NORM_IGNORECASE | 8 /* SORT_DIGITSASNUMBERS, Windows 7 */, x.c_str(), -1, y.c_str(), -1) == CSTR_LESS_THAN;
+        });
+        for (auto &n : names) collect(p + L"\\" + n, out, wanted, deep + 1);
+    } else if (deep == 0 || wanted(p)) out.push_back(utf8(p));
 }

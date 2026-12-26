@@ -37,7 +37,11 @@ struct Settings {
     bool rainbow = true, hints = true;
     double step = 5;
     bool resume = true, places = true, autoNext = true, leveling = false, hardware = true, onTop = false, updates = true, autoFull = false;
-    string soundLanguage, scene;
+    string soundLanguage, scene, language;
+    // Ambient mode
+    bool greeting = true, greetingVoice = true;
+    double photoPace = 20; // секунд на снимок
+    vector<string> videos, photos; // свои файлы, у фото ещё и папки
     int visual = 0;
     float dim = 0;
 };
@@ -153,13 +157,51 @@ private:
 };
 extern Player player;
 
+/// Фоновые звуки: дождь, прибой, космос. Считаются на ходу и играют рядом с музыкой.
+struct Mix {
+    vector<double> volumes; // по порядку `natureNames`
+    double volume = 0.6, beat = 2.5, tone = 432, shape[4] = {0.5, 0.5, 0.5, 0};
+    Mix();
+    void read(const Json &j);
+    Json json() const;
+};
+struct MixSet { const wchar_t *name; Mix mix; };
+extern const vector<const wchar_t *> natureNames;
+extern const vector<std::pair<const wchar_t *, vector<int>>> natureGroups;
+extern const vector<MixSet> natureSets;
+class Nature {
+public:
+    Mix mix;
+    vector<Mix> own;
+    bool on = false;
+    void set(bool on);
+    /// Отдать звуку то, что стоит на ползунках.
+    void apply();
+    void surprise();
+    /// Номер набора, свои после готовых, или -1.
+    int chosen() const;
+private:
+    struct Calm *calm = nullptr;
+    std::atomic<bool> want{false};
+};
+extern Nature nature;
+/// Голос приветствия на английском, в большом зале. Молчит, если такого голоса в Windows нет.
+void greetVoice(int hour, float volume);
+void greetHush();
+
 struct Scene {
     struct File { string name, sha; int height = 0; double size = 0; };
     string id;
     wstring title, credit;
-    vector<File> videos;
+    vector<File> videos, photos;
     File preview;
+    string group;
+    std::map<string, wstring> names;
+    bool album() const { return !photos.empty(); }
+    wstring name() const;
     wstring file() const; // скачанное видео или пусто
+    vector<wstring> pictures() const; // снимки альбома или пусто, если скачаны не все
+    vector<File> missing() const; // что ещё скачать
 };
 class Scenes {
 public:
@@ -180,8 +222,22 @@ private:
     std::shared_ptr<std::atomic<bool>> stopIt = std::make_shared<std::atomic<bool>>(false);
     static bool parse(const string &text, vector<Scene> &out);
     void showPreviews();
+    void look();
+    std::set<string> ready;
+    std::set<string> asked2;
+public:
+    /// Сцена скачана целиком.
+    bool have(const string &id) const { return ready.count(id) > 0; }
+    void ownPreviews();
 };
 extern Scenes scenes;
+extern const vector<std::pair<const char *, const wchar_t *>> shelves;
+const string ownVideos = "own-videos", ownPhotos = "own-photos", ownMark = "own:"; // свои сцены
+vector<wstring> myVideos();
+/// Свои снимки; папка читается не чаще раза в несколько секунд.
+const vector<wstring> &myPhotos(bool fresh = false);
+extern const vector<int> paces;
+wstring paceName(int seconds);
 
 class Updater {
 public:
@@ -246,7 +302,7 @@ protected:
     void waveBar(Box r, bool slim);
 };
 
-enum class Panel { None, List, Eq, Ambient, Settings, Tips };
+enum class Panel { None, List, Eq, Ambient, Settings, Tips, Calm, Welcome };
 class MainWindow : public View {
 public:
     Panel panel = Panel::List;
@@ -290,6 +346,10 @@ private:
     void ambientPanel(Box r);
     void settingsPanel(Box r);
     void tipsPanel(Box r);
+    void trim(size_t from, Box body);
+    void calmPanel(Box r);
+    void welcomePanel(Box r);
+    bool photoTab = false;
     vector<int> visible() const;
     void rowMenu();
     void scrollbar(Box r);
@@ -306,6 +366,10 @@ public:
     void toggle(Mode m) { if (shown && mode == m) hide(); else show(m); }
     void setFull(bool on);
     void playScene();
+    void greet(bool on);
+    bool greeting = false;
+    void stepPhoto(int by);
+    bool photo() const { return !slides.empty(); }
     void tick();
     void snapshot();
     void fitVideo();
@@ -328,6 +392,18 @@ private:
 public:
     std::unique_ptr<Deck> scene;
 private:
+    // снимки медленно сменяют друг друга и чуть заметно плывут
+    struct Slide { Pixels px, haze; ID2D1Bitmap *b = nullptr, *back = nullptr; int gen = -1, n = 0; double since = 0; ~Slide(); };
+    vector<wstring> slides;
+    int slideAt = 0, slideSide = 0, slideTicket = 0, videoAt = 0;
+    double slideNext = 0;
+    std::unique_ptr<Slide> slide, slideOld;
+    bool greeted = false;
+    double greetSince = 0;
+    void loadSlide(bool again);
+    void drawSlide(Slide &s, Box r, float opacity);
+    void greetCard(Box r);
+    int slideWant() const;
     float travel = 0;
     void put(const std::shared_ptr<Picture> &p, const void *owner);
     void visual(Box r);
@@ -339,5 +415,7 @@ extern Stage stage;
 
 void chooseFiles(HWND owner);
 void chooseFolder(HWND owner);
+vector<string> pickFiles(HWND owner, const wstring &name, const wstring &kinds);
+string pickFolder(HWND owner);
 void pasteLink(HWND owner);
 bool handleKey(WPARAM vk);

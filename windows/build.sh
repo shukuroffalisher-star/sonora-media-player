@@ -27,7 +27,9 @@ SYS="-ld2d1 -ldwrite -lwindowscodecs -ldwmapi -lwinmm -lwinhttp -lws2_32 -lsecur
 LINK="-static -static-libgcc -static-libstdc++ -Wl,--gc-sections -Wl,--dynamicbase -Wl,--nxcompat -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,1"
 
 pids=
-for f in base sound deck paint view window stage web player main; do
+python3 windows/words.py "$OUT/obj/words"
+"$HOST-gcc-posix" -O2 -ffunction-sections -c Sources/CSonora/calm.c -o "$OUT/obj/calm.o"
+for f in base sound deck paint view window stage web player ambient main; do
     "$HOST-g++-posix" $FLAGS -ffunction-sections -c "windows/src/$f.cpp" -o "$OUT/obj/$f.o" &
     pids="$pids $!"
 done
@@ -35,11 +37,11 @@ bad=0
 for p in $pids; do wait "$p" || bad=1; done
 [ $bad = 0 ] || exit 1
 COMMAS=$(echo "$V" | tr . ,),0
-"$HOST-windres" -Iwindows "-DVERSION_COMMAS=$COMMAS" "-DVERSION_TEXT=\\\"$V\\\"" windows/sonora.rc "$OUT/obj/rc.o"
+"$HOST-windres" -Iwindows "-I$OUT/obj/words" "-DVERSION_COMMAS=$COMMAS" "-DVERSION_TEXT=\\\"$V\\\"" windows/sonora.rc "$OUT/obj/rc.o"
 cd "$OUT"
 R=../..
-"$HOST-g++-posix" -mwindows -municode obj/base.o obj/sound.o obj/deck.o obj/paint.o obj/view.o obj/window.o obj/stage.o obj/web.o obj/player.o obj/main.o obj/rc.o -L$R/$LIB/lib ${FF#* } $SYS $LINK -s -o sonora.exe
-"$HOST-g++-posix" $(echo "$FLAGS" | sed "s#-I$LIB#-I$R/$LIB#; s#-isystem $WV#-isystem $R/$WV#") $R/windows/tests/tests.cpp obj/base.o obj/sound.o obj/deck.o obj/paint.o -L$R/$LIB/lib ${FF#* } $SYS $LINK -s -o tests.exe
+"$HOST-g++-posix" -mwindows -municode obj/base.o obj/sound.o obj/deck.o obj/paint.o obj/view.o obj/window.o obj/stage.o obj/web.o obj/player.o obj/ambient.o obj/calm.o obj/main.o obj/rc.o -L$R/$LIB/lib ${FF#* } $SYS $LINK -s -o sonora.exe
+"$HOST-g++-posix" $(echo "$FLAGS" | sed "s#-I$LIB#-I$R/$LIB#; s#-isystem $WV#-isystem $R/$WV#") $R/windows/tests/tests.cpp obj/base.o obj/sound.o obj/deck.o obj/paint.o obj/calm.o -L$R/$LIB/lib ${FF#* } $SYS $LINK -s -o tests.exe
 "$HOST-g++-posix" $(echo "$FLAGS" | sed "s#-I$LIB#-I$R/$LIB#; s#-isystem $WV#-isystem $R/$WV#") $R/windows/tests/drive.cpp obj/paint.o obj/base.o obj/sound.o $SYS $LINK -s -o drive.exe
 BITS=x64; [ "$ARCH" = i686 ] && BITS=x86
 cp "$R/$WV/build/native/$BITS/WebView2Loader.dll" .

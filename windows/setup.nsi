@@ -13,24 +13,41 @@ SetCompressor /SOLID lzma
 BrandingText "Sonora Media Player ${VERSION}"
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey /LANG=1049 "ProductName" "Sonora Media Player"
-VIAddVersionKey /LANG=1049 "FileDescription" "Установка Sonora Media Player"
+VIAddVersionKey /LANG=1049 "FileDescription" "Sonora Media Player Setup"
 VIAddVersionKey /LANG=1049 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=1049 "LegalCopyright" "MIT"
 !define MUI_ICON "sonora.ico"
 !define MUI_UNICON "sonora.ico"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\sonora.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "Открыть Sonora"
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
+; первый язык для тех, чьего здесь нет
+!insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Russian"
+!insertmacro MUI_LANGUAGE "Ukrainian"
+!insertmacro MUI_LANGUAGE "German"
+!insertmacro MUI_LANGUAGE "French"
+!insertmacro MUI_LANGUAGE "Spanish"
+!insertmacro MUI_LANGUAGE "Italian"
+!insertmacro MUI_LANGUAGE "PortugueseBR"
+!insertmacro MUI_LANGUAGE "Portuguese"
+!insertmacro MUI_LANGUAGE "Dutch"
+!insertmacro MUI_LANGUAGE "Polish"
+!insertmacro MUI_LANGUAGE "Turkish"
+!insertmacro MUI_LANGUAGE "Arabic"
+!insertmacro MUI_LANGUAGE "Indonesian"
+!insertmacro MUI_LANGUAGE "Vietnamese"
+!insertmacro MUI_LANGUAGE "Japanese"
+!insertmacro MUI_LANGUAGE "Korean"
+!insertmacro MUI_LANGUAGE "SimpChinese"
 !define REMOVE "Software\Microsoft\Windows\CurrentVersion\Uninstall\Sonora"
 
 Function .onInit
   ${IfNot} ${AtLeastWin7}
-    MessageBox MB_ICONSTOP "Sonora работает начиная с Windows 7." /SD IDOK
+    MessageBox MB_ICONSTOP "Sonora: Windows 7, 8, 10, 11" /SD IDOK
     Abort
   ${EndIf}
 FunctionEnd
@@ -124,7 +141,7 @@ Section
   WriteRegStr HKCU "Software\Classes\Applications\sonora.exe\shell\open\command" "" '"$INSTDIR\sonora.exe" "%1"'
   WriteRegStr HKCU "Software\Classes\Applications\sonora.exe" "FriendlyAppName" "Sonora Media Player"
   WriteRegStr HKCU "Software\Sonora\Capabilities" "ApplicationName" "Sonora Media Player"
-  WriteRegStr HKCU "Software\Sonora\Capabilities" "ApplicationDescription" "Плеер музыки и видео с Ambient mode"
+  WriteRegStr HKCU "Software\Sonora\Capabilities" "ApplicationDescription" "Music and video player with Ambient mode"
   WriteRegStr HKCU "Software\RegisteredApplications" "Sonora" "Software\Sonora\Capabilities"
   !insertmacro EachType Type
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'

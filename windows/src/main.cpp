@@ -4,7 +4,6 @@
 #include <shellapi.h>
 #include <shlobj.h>
 
-Scenes scenes;
 Updater updater;
 
 // задачи для главного потока
@@ -51,27 +50,37 @@ void popup(HWND w, const vector<MenuItem> &items) {
 
 // открыть
 
-void chooseFiles(HWND owner) {
+vector<string> pickFiles(HWND owner, const wstring &name, const wstring &kinds) {
     vector<wchar_t> b(1 << 16);
     OPENFILENAMEW o = {sizeof o};
-    o.hwndOwner = owner, o.lpstrFile = b.data(), o.nMaxFile = (DWORD)b.size();
-    o.lpstrFilter = L"Музыка, видео и плейлисты\0*.mp3;*.m4a;*.m4b;*.aac;*.flac;*.wav;*.ogg;*.oga;*.opus;*.wma;*.aif;*.aiff;*.ape;*.wv;*.mka;*.ac3;*.dts;*.mp4;*.m4v;*.mkv;*.mov;*.avi;*.webm;*.wmv;*.flv;*.ts;*.m2ts;*.mpg;*.mpeg;*.vob;*.ogv;*.3gp;*.m3u;*.m3u8;*.pls\0Все файлы\0*.*\0";
+    wstring filter = name + wstring(1, 0) + kinds + wstring(1, 0) + L"*.*" + wstring(1, 0) + L"*.*" + wstring(2, 0);
+    o.hwndOwner = owner, o.lpstrFile = b.data(), o.nMaxFile = (DWORD)b.size(), o.lpstrFilter = filter.c_str();
     o.Flags = OFN_ALLOWMULTISELECT | OFN_EXPLORER | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
-    if (!GetOpenFileNameW(&o)) return;
     vector<string> out;
+    if (!GetOpenFileNameW(&o)) return out;
     wstring folder = b.data();
     const wchar_t *p = b.data() + folder.size() + 1;
     if (!*p) out.push_back(utf8(folder));
     for (; *p; p += wcslen(p) + 1) out.push_back(utf8(folder + L"\\" + p));
-    player.add(out, !player.playing());
+    return out;
 }
-void chooseFolder(HWND owner) {
+string pickFolder(HWND owner) {
     BROWSEINFOW i = {};
-    i.hwndOwner = owner, i.lpszTitle = L"Папка с музыкой или видео", i.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
+    i.hwndOwner = owner, i.lpszTitle = T(L"Выбрать папку").c_str(), i.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
     LPITEMIDLIST l = SHBrowseForFolderW(&i);
     wchar_t p[MAX_PATH];
-    if (l && SHGetPathFromIDListW(l, p)) player.add({utf8(p)}, !player.playing());
+    string out;
+    if (l && SHGetPathFromIDListW(l, p)) out = utf8(p);
     if (l) CoTaskMemFree(l);
+    return out;
+}
+void chooseFiles(HWND owner) {
+    vector<string> f = pickFiles(owner, T(L"Музыка, видео, папки или плейлисты"), L"*.mp3;*.m4a;*.m4b;*.aac;*.flac;*.wav;*.ogg;*.oga;*.opus;*.wma;*.aif;*.aiff;*.ape;*.wv;*.mka;*.ac3;*.dts;*.mp4;*.m4v;*.mkv;*.mov;*.avi;*.webm;*.wmv;*.flv;*.ts;*.m2ts;*.mpg;*.mpeg;*.vob;*.ogv;*.3gp;*.m3u;*.m3u8;*.pls");
+    if (!f.empty()) player.add(f, !player.playing());
+}
+void chooseFolder(HWND owner) {
+    string f = pickFolder(owner);
+    if (!f.empty()) player.add({f}, !player.playing());
 }
 void pasteLink(HWND owner) {
     vector<string> out;
@@ -85,7 +94,7 @@ void pasteLink(HWND owner) {
         }
         CloseClipboard();
     }
-    if (out.empty()) return player.say(L"Сначала скопируйте ссылку: Ctrl+C", 4);
+    if (out.empty()) return player.say(T(L"В буфере нет ссылки") + L" (Ctrl+C)", 4);
     player.add(out, true);
 }
 
@@ -109,11 +118,13 @@ bool handleKey(WPARAM vk) {
         case '3': if (player.hasPicture()) stage.toggle(player.web ? Stage::WebPage : Stage::Video); return true;
         case '4': stage.toggle(Stage::Visual); return true;
         case '5': mainWindow.toggle(Panel::Ambient); return true;
+        case '6': mainWindow.toggle(Panel::Calm); return true;
         case VK_OEM_COMMA: mainWindow.toggle(Panel::Settings); return true;
         case VK_OEM_PLUS: case VK_ADD: zoom(1); return true;
         case VK_OEM_MINUS: case VK_SUBTRACT: zoom(-1); return true;
         default: return false;
     }
+    if (stage.greeting && (vk == VK_RETURN || vk == VK_ESCAPE)) { stage.greet(false); return true; }
     double step = player.set.step * (shift ? 6 : 1);
     switch (vk) {
     case VK_SPACE: case 'K': player.toggle(); return true;
@@ -132,7 +143,7 @@ bool handleKey(WPARAM vk) {
     case 'P': player.previous(); return true;
     case VK_OEM_4: player.stepSpeed(false); return true;
     case VK_OEM_6: player.stepSpeed(true); return true;
-    case 'S': if (!player.subs.empty()) { player.chooseSubtitle(player.subtitle < 0 ? 0 : -1); player.say(player.subtitle < 0 ? L"Субтитры выключены" : L"Субтитры включены"); } return true;
+    case 'S': if (!player.subs.empty()) { player.chooseSubtitle(player.subtitle < 0 ? 0 : -1); player.say(player.subtitle < 0 ? T(L"Субтитры выключены") : T(L"Субтитры включены")); } return true;
     case 'V': stage.toggle(Stage::Visual); return true;
     case 'F': case VK_F11: if (stage.shown) stage.setFull(!stage.full); return true;
     case VK_ESCAPE: if (stage.full) stage.setFull(false); return true;
@@ -216,99 +227,6 @@ bool common(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT &out) {
     return false;
 }
 
-// сцены Ambient mode
-
-static wstring sceneFolder() { return dataFolder() + L"\\Ambient\\"; }
-static string sceneBase() {
-    char b[500];
-    DWORD n = GetEnvironmentVariableA("SONORA_SCENES", b, 500); // для проверки сцен до публикации
-    return n > 0 && n < 500 ? b : home + "/releases/download/ambient";
-}
-wstring Scene::file() const {
-    int best = -1;
-    wstring out;
-    for (auto &f : videos) if (f.height > best && exists(sceneFolder() + wide(f.name))) best = f.height, out = sceneFolder() + wide(f.name);
-    return out;
-}
-const Scene *Scenes::get(const string &id) const { for (auto &s : list) if (s.id == id) return &s; return nullptr; }
-/// Имя пришло из интернета, поэтому только простые буквы: никаких путей.
-static bool safeName(const string &n) {
-    if (n.empty() || n[0] == '.' || n.size() > 100) return false;
-    for (char c : n) if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.')) return false;
-    return true;
-}
-bool Scenes::parse(const string &text, vector<Scene> &out) {
-    Json j;
-    if (!Json::parse(text, j) || j.type != Json::Array) return false;
-    auto file = [](const Json &x) { Scene::File f; f.name = x["name"].text(), f.sha = x["sha256"].text(), f.height = (int)x["height"].number(), f.size = x["size"].number(); return f; };
-    for (auto &x : j.a) {
-        Scene s;
-        s.id = x["id"].text(), s.title = wide(x["title"].text()), s.credit = wide(x["credit"].text());
-        bool good = !s.id.empty();
-        for (auto &v : x["videos"].a) { s.videos.push_back(file(v)); good = good && safeName(s.videos.back().name); }
-        if (x["preview"].type == Json::Object) { s.preview = file(x["preview"]); good = good && safeName(s.preview.name); }
-        if (good && !s.videos.empty()) out.push_back(s);
-    }
-    return true;
-}
-void Scenes::showPreviews() {
-    for (auto &s : list) {
-        wstring f = sceneFolder() + wide(s.preview.name);
-        Pixels p;
-        if (!previews.count(s.id) && !s.preview.name.empty() && exists(f) && loadImage(f, "", p)) previews[s.id] = p, version++;
-    }
-    mainWindow.repaint();
-}
-void Scenes::refresh(bool again) {
-    if (asking || (asked && !again)) return;
-    asked = asking = true;
-    error.clear();
-    string text;
-    if (list.empty() && readFile(sceneFolder() + L"scenes.json", text)) parse(text, list);
-    showPreviews();
-    std::thread([this] {
-        string t;
-        int code = httpGet(sceneBase() + "/scenes.json", [&](const char *d, size_t n) { t.append(d, n); return t.size() < (4u << 20); });
-        auto fresh = std::make_shared<vector<Scene>>();
-        bool ok = code == 200 && parse(t, *fresh);
-        if (ok) { SHCreateDirectoryExW(nullptr, (dataFolder() + L"\\Ambient").c_str(), nullptr); writeFile(sceneFolder() + L"scenes.json", t); }
-        post([this, ok, fresh] {
-            asking = false;
-            if (ok) list = *fresh, showPreviews(); else if (list.empty()) error = L"Список сцен не загрузился, проверьте интернет";
-            mainWindow.repaint();
-        });
-        if (ok) for (auto &s : *fresh) {
-            wstring to = sceneFolder() + wide(s.preview.name);
-            if (s.preview.name.empty() || exists(to)) continue;
-            if (fetchFile(sceneBase() + "/" + s.preview.name, to, s.preview.size, s.preview.sha, nullptr, nullptr).empty()) post([this] { showPreviews(); });
-        }
-    }).detach();
-}
-void Scenes::download(const string &id) {
-    const Scene *s = get(id);
-    if (!loading.empty() || !s) { if (s) player.say(L"Сначала докачается другая сцена"); return; }
-    // хватает видео не ниже экрана, иначе самое большое
-    int need = std::min(GetSystemMetrics(SM_CYSCREEN), 1440);
-    Scene::File best = s->videos[0];
-    for (auto &f : s->videos) if (best.height < need ? f.height > best.height : f.height >= need && f.height < best.height) best = f;
-    loading = id, part = 0, error.clear();
-    *stopIt = false;
-    auto stop = stopIt;
-    std::thread([this, best, id, stop] {
-        wstring trouble = fetchFile(sceneBase() + "/" + best.name, sceneFolder() + wide(best.name), best.size, best.sha, [this](double p) { post([this, p] { part = p; mainWindow.repaint(); }); }, stop.get());
-        post([this, trouble, id] {
-            loading.clear();
-            if (trouble.empty()) { player.set.scene = id; player.save(); stage.show(Stage::Ambient); stage.playScene(); }
-            else if (trouble != L"отмена") error = L"Сцена: " + trouble;
-            mainWindow.repaint();
-        });
-    }).detach();
-}
-void Scenes::remove(const string &id) {
-    if (const Scene *s = get(id)) for (auto &f : s->videos) DeleteFileW((sceneFolder() + wide(f.name)).c_str());
-    mainWindow.repaint();
-}
-
 // обновления
 
 void Updater::check(bool quiet) {
@@ -328,7 +246,7 @@ void Updater::check(bool quiet) {
                 version = v, url = j["url"].text(), sha = j["sha256"].text(), size = j["size"].number(), notes = j["notes"].text();
                 state = Available;
             } else if (ok || code == 404) state = Latest; // 404: последний выпуск был только для Mac
-            else state = quiet ? Unknown : Failed, error = code ? L"GitHub ответил ошибкой " + std::to_wstring(code) : L"Нет связи с GitHub";
+            else state = quiet ? Unknown : Failed, error = code ? T(L"GitHub ответил ошибкой {1}, попробуйте позже", std::to_wstring(code)) : T(L"нет связи с GitHub, попробуйте позже");
             mainWindow.repaint();
         });
     }).detach();
@@ -347,7 +265,7 @@ void Updater::install() {
             if (!trouble.empty()) { state = Failed, error = trouble; mainWindow.repaint(); return; }
             player.quit();
             if ((INT_PTR)ShellExecuteW(nullptr, L"open", to.c_str(), L"/S /RUN", nullptr, SW_SHOWNORMAL) > 32) PostQuitMessage(0);
-            else state = Failed, error = L"установщик не запустился", mainWindow.repaint();
+            else state = Failed, error = T(L"не удалось установить"), mainWindow.repaint();
         });
     }).detach();
 }
@@ -382,7 +300,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
     }
     OleInitialize(nullptr);
     timeBeginPeriod(1);
+    bool first = !exists(dataFolder() + L"\\state.json");
     player.load();
+    loadWords(player.set.language);
+    if (first && files.empty()) mainWindow.panel = Panel::Welcome, mainWindow.panelHeight = 400;
     mainWindow.create();
     if (!mainWindow.h) return 1;
     for (int i = 0; i < 4; i++) { const UINT keys[4] = {VK_MEDIA_PLAY_PAUSE, VK_MEDIA_NEXT_TRACK, VK_MEDIA_PREV_TRACK, VK_MEDIA_STOP}; RegisterHotKey(mainWindow.h, i + 1, 0, keys[i]); }
@@ -399,7 +320,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
         }
         if (!run) break;
         tickAll();
-        bool lively = player.playing() || player.busy() || (stage.shown && stage.mode != Stage::Video) || !player.meter.still();
+        bool lively = player.playing() || player.busy() || (stage.shown && (stage.mode != Stage::Video || stage.greeting)) || !player.meter.still();
         MsgWaitForMultipleObjectsEx(0, nullptr, lively ? 4 : 60, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
     }
     ShowWindow(mainWindow.h, SW_HIDE);

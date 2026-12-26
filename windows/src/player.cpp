@@ -61,7 +61,13 @@ void Player::load() {
     set.resume = s["resume"].flag(true), set.places = s["places"].flag(true), set.autoNext = s["autoNext"].flag(true);
     set.leveling = s["leveling"].flag(), set.hardware = s["hardware"].flag(true), set.onTop = s["onTop"].flag();
     set.updates = s["updates"].flag(true), set.autoFull = s["autoFull"].flag();
-    set.soundLanguage = s["soundLanguage"].text(), set.scene = s["scene"].text();
+    set.soundLanguage = s["soundLanguage"].text(), set.scene = s["scene"].text(), set.language = s["language"].text();
+    set.greeting = s["greeting"].flag(true), set.greetingVoice = s["greetingVoice"].flag(true);
+    set.photoPace = std::min(std::max(s["photoPace"].number(20), 5.0), 3600.0);
+    for (auto &x : s["videos"].a) if (!x.text().empty()) set.videos.push_back(x.text());
+    for (auto &x : s["photos"].a) if (!x.text().empty()) set.photos.push_back(x.text());
+    nature.mix.read(j["calm"]);
+    for (auto &x : j["calmOwn"].a) { nature.own.emplace_back(); nature.own.back().read(x); }
     set.visual = std::min(std::max((int)s["visual"].number(), 0), 5);
     set.dim = (float)std::min(std::max(s["dim"].number(), 0.0), 0.8);
     const Json &w = j["window"];
@@ -69,7 +75,7 @@ void Player::load() {
     mainWindow.widthWanted = (float)std::min(std::max(w["width"].number(460), 350.0), 3000.0);
     mainWindow.panelHeight = (float)std::min(std::max(w["panelHeight"].number(260), 160.0), 3000.0);
     int k = (int)w["panel"].number(1);
-    mainWindow.panel = k >= 0 && k <= 5 ? (Panel)k : Panel::List;
+    mainWindow.panel = k >= 0 && k <= 6 ? (Panel)k : Panel::List;
     if (set.resume) {
         string last = j["last"].text();
         for (size_t i = 0; i < list.size(); i++)
@@ -107,6 +113,13 @@ void Player::save(bool at) {
     s.set("spectrum", (int)set.spectrum), s.set("rainbow", set.rainbow), s.set("hints", set.hints), s.set("step", set.step);
     s.set("resume", set.resume), s.set("places", set.places), s.set("autoNext", set.autoNext), s.set("leveling", set.leveling);
     s.set("hardware", set.hardware), s.set("onTop", set.onTop), s.set("updates", set.updates), s.set("autoFull", set.autoFull);
+    Json vs = Json::array(), ps = Json::array(), own = Json::array();
+    for (auto &x : set.videos) vs.a.push_back(x);
+    for (auto &x : set.photos) ps.a.push_back(x);
+    for (auto &x : nature.own) own.a.push_back(x.json());
+    s.set("language", set.language), s.set("greeting", set.greeting), s.set("greetingVoice", set.greetingVoice);
+    s.set("photoPace", set.photoPace), s.set("videos", vs), s.set("photos", ps);
+    j.set("calm", nature.mix.json()), j.set("calmOwn", own);
     s.set("soundLanguage", set.soundLanguage), s.set("scene", set.scene), s.set("visual", set.visual), s.set("dim", (double)set.dim);
     j.set("settings", s);
     Json w = Json::object();
@@ -122,33 +135,13 @@ void Player::quit() {
 
 // список
 
-static void collect(const wstring &p, vector<string> &out, int deep = 0) {
-    DWORD a = GetFileAttributesW(p.c_str());
-    if (a != INVALID_FILE_ATTRIBUTES && a & FILE_ATTRIBUTE_DIRECTORY) {
-        if (deep > 12) return;
-        WIN32_FIND_DATAW d;
-        HANDLE h = FindFirstFileW((p + L"\\*").c_str(), &d);
-        if (h == INVALID_HANDLE_VALUE) return;
-        vector<wstring> names;
-        do {
-            wstring n = d.cFileName;
-            if (n != L"." && n != L".." && !(d.dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_REPARSE_POINT))) names.push_back(n);
-        } while (FindNextFileW(h, &d));
-        FindClose(h);
-        // «Серия 2» раньше, чем «Серия 10»
-        std::sort(names.begin(), names.end(), [](const wstring &x, const wstring &y) {
-            return CompareStringW(LOCALE_USER_DEFAULT, NORM_IGNORECASE | 8 /* SORT_DIGITSASNUMBERS, Windows 7 */, x.c_str(), -1, y.c_str(), -1) == CSTR_LESS_THAN;
-        });
-        for (auto &n : names) collect(p + L"\\" + n, out, deep + 1);
-    } else if (deep == 0 || isMediaFile(p)) out.push_back(utf8(p));
-}
 int Player::add(const vector<string> &paths, bool play) {
     vector<string> all;
     int first = -1;
     for (auto &p : paths) {
         if (isLink(p)) all.push_back(p);
         else if (isPlaylistFile(wide(p))) { int n = (int)list.size(); openPlaylist(wide(p), false); if (first < 0 && (int)list.size() > n) first = n; }
-        else collect(wide(p), all);
+        else collect(wide(p), all, isMediaFile);
     }
     for (auto &p : all) {
         int at = -1;
@@ -162,7 +155,7 @@ int Player::add(const vector<string> &paths, bool play) {
         }
         if (first < 0) first = at;
     }
-    if (first < 0) { if (!paths.empty()) say(L"Здесь нет музыки и видео"); return -1; }
+    if (first < 0) { if (!paths.empty()) say(T(L"Здесь нет музыки и видео, которые умеет Sonora")); return -1; }
     if (play) start(first);
     else if (current < 0 && cursor < 0) cursor = first, marked = {first};
     scan();
@@ -222,7 +215,7 @@ void Player::remove(std::set<int> which) {
     cursor = list.empty() ? -1 : std::min(at, (int)list.size() - 1);
     marked.clear();
     if (cursor >= 0) marked = {cursor};
-    say(which.size() == 1 ? L"Трек убран. Ctrl+Z вернёт" : L"Убрано треков: " + std::to_wstring(which.size()) + L". Ctrl+Z вернёт");
+    say(which.size() == 1 ? T(L"Трек убран. Ctrl+Z вернёт") : T(L"Убрано треков: {1}. Ctrl+Z вернёт", std::to_wstring(which.size())));
     save();
     mainWindow.repaint();
 }
@@ -259,7 +252,7 @@ void Player::move(std::set<int> which, int to) {
 }
 void Player::openPlaylist(const wstring &file, bool play) {
     string raw;
-    if (!readFile(file, raw)) return say(L"Список не открылся");
+    if (!readFile(file, raw)) return say(T(L"Не открывается: {1}", fileName(file)));
     raw = decodeText(raw);
     size_t cut = file.find_last_of(L"\\/");
     wstring folder = cut == wstring::npos ? L"" : file.substr(0, cut + 1);
@@ -279,13 +272,13 @@ void Player::openPlaylist(const wstring &file, bool play) {
         }
         l.clear();
     }
-    if (found.empty()) return say(L"В этом списке нет треков");
+    if (found.empty()) return say(T(L"Здесь нет музыки и видео, которые умеет Sonora"));
     add(found, play);
 }
 void Player::savePlaylist(const wstring &file) {
     string s = "#EXTM3U\r\n";
     for (auto &i : list) s += "#EXTINF:" + std::to_string((int)i.duration) + "," + utf8(i.name()) + "\r\n" + i.path + "\r\n";
-    say(writeFile(file, s) ? L"Список сохранён" : L"Список не сохранился");
+    say(writeFile(file, s) ? T(L"Плейлист сохранён") : T(L"Не удалось сохранить плейлист"));
 }
 
 // воспроизведение
@@ -330,7 +323,7 @@ void Player::start(int i, bool paused, double at) {
     string p = path();
     auto k = places.find(p);
     if (at < 0) at = set.places && k != places.end() ? k->second : 0;
-    if (at > 30 && k != places.end() && !paused) say(L"Продолжаем с " + clockText(at));
+    if (at > 30 && k != places.end() && !paused) say(T(L"Продолжаем с {1}", clockText(at)));
     Embed e = embed(p);
     if (e.kind) {
         stage.show(Stage::WebPage);
@@ -470,6 +463,7 @@ void Player::setVolume(float v) {
     volume = std::min(std::max(v, 0.f), 1.f);
     muted = false;
     if (deck) deck->setVolume(volume * volume);
+    nature.apply();
     if (web) web->run("A.volume&&A.volume(" + Json((double)volume).dump() + ")");
     save();
     mainWindow.repaint(), stage.repaint();
@@ -478,7 +472,7 @@ void Player::setSpeed(double v) {
     speed = v;
     if (deck) deck->setSpeed(v);
     if (web) web->run("A.speed&&A.speed(" + Json(v).dump() + ")");
-    say(v == 1 ? L"Обычная скорость" : L"Скорость " + shortNumber(v) + L"×", 1.5);
+    say(v == 1 ? T(L"Обычная скорость") : T(L"Скорость {1}×", shortNumber(v)), 1.5);
 }
 static const double speeds[] = {0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3};
 void Player::stepSpeed(bool up) {
@@ -490,12 +484,12 @@ void Player::stepSpeed(bool up) {
 void Player::pressAB() {
     if (duration() <= 0) return;
     double t = position();
-    if (abFrom < 0) abFrom = t, say(L"Начало отрезка " + clockText(t));
+    if (abFrom < 0) abFrom = t, say(T(L"Начало отрезка A-B") + L": " + clockText(t));
     else if (abTo < 0) {
         abTo = t;
         if (abTo < abFrom) std::swap(abFrom, abTo);
-        if (abTo - abFrom < 0.5) { abTo = -1; say(L"Отрезок слишком короткий"); } else say(L"Повторяем отрезок " + clockText(abFrom) + L"–" + clockText(abTo));
-    } else abFrom = abTo = -1, say(L"Повтор отрезка выключен");
+        if (abTo - abFrom < 0.5) { abTo = -1; say(T(L"Отрезок слишком короткий")); } else say(T(L"Отрезок A-B") + L": " + clockText(abFrom) + L"–" + clockText(abTo));
+    } else abFrom = abTo = -1, say(T(L"Повтор отрезка выключен"));
 }
 void Player::chooseSubtitle(int i) {
     subtitle = subs.empty() ? -2 : i;
@@ -538,7 +532,7 @@ void Player::tick() {
             if (deck && deck->ended()) {
                 places.erase(path());
                 if (repeat == Repeat::One) deck->seek(0);
-                else if (sleepAfter) sleepAfter = false, stop(), say(L"Доброй ночи");
+                else if (sleepAfter) sleepAfter = false, nature.set(false), stop(), say(T(L"Доброй ночи"));
                 else if (set.autoNext) next(false);
                 else stop();
             }
@@ -557,7 +551,7 @@ void Player::tick() {
             if (web->ended) { web->ended = false; if (repeat == Repeat::One) seek(0), web->run("A.play()"); else if (set.autoNext) next(false); }
         }
     }
-    if (sleepAt > 0 && t > sleepAt) { sleepAt = 0; if (playing()) toggle(); say(L"Доброй ночи"); }
+    if (sleepAt > 0 && t > sleepAt) { sleepAt = 0; nature.set(false); if (playing()) toggle(); say(T(L"Доброй ночи")); }
     // спектр
     if (t - metered > 0.03) {
         float dt = (float)std::min(t - metered, 0.2);
@@ -572,7 +566,7 @@ void Player::tick() {
     if (playing() && t - placedAt > 20) placedAt = t, keepPlace(), dirty = true;
     if (dirty && t - savedAt > 1.5) save(true);
     static bool awake = false;
-    bool want = playing() && hasPicture();
+    bool want = (playing() && hasPicture()) || (stage.shown && stage.mode == Stage::Ambient && !IsIconic(stage.h));
     if (want != awake) awake = want, SetThreadExecutionState(ES_CONTINUOUS | (want ? ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED : 0));
 }
 
@@ -580,20 +574,20 @@ void Player::tick() {
 
 vector<MenuItem> Player::speedMenu() {
     vector<MenuItem> m;
-    for (double s : speeds) m.push_back({s == 1 ? L"Обычная" : shortNumber(s) + L"×", [this, s] { setSpeed(s); }, fabs(speed - s) < 0.01});
+    for (double s : speeds) m.push_back({s == 1 ? T(L"Обычная") : shortNumber(s) + L"×", [this, s] { setSpeed(s); }, fabs(speed - s) < 0.01});
     return m;
 }
 vector<MenuItem> Player::trackMenu() {
     vector<MenuItem> m;
     if (deck && deck->state == Deck::Ready && deck->audios.size() > 1) {
-        MenuItem a{L"Звуковая дорожка"};
+        MenuItem a{T(L"Звуковая дорожка")};
         for (size_t i = 0; i < deck->audios.size(); i++)
             a.sub.push_back({deck->audios[i].name, [this, i] { set.soundLanguage = deck->audios[i].lang; deck->setAudio((int)i); save(); }, deck->audioTrack() == (int)i});
         m.push_back(a);
     }
     if (deck && deck->video) {
-        MenuItem a{L"Субтитры"};
-        a.sub.push_back({L"Выключены", [this] { chooseSubtitle(-1); }, subtitle < 0});
+        MenuItem a{T(L"Субтитры")};
+        a.sub.push_back({T(L"Выключены"), [this] { chooseSubtitle(-1); }, subtitle < 0});
         for (size_t i = 0; i < subs.size(); i++) a.sub.push_back({subs[i].name, [this, i] { chooseSubtitle((int)i); }, subtitle == (int)i});
         m.push_back(a);
     }
@@ -601,55 +595,56 @@ vector<MenuItem> Player::trackMenu() {
 }
 void Player::setSpectrum(Spectrum s) {
     set.spectrum = s;
-    if (s == Spectrum::Off) say(L"Спектр убран. Вернуть: кнопка «…», «Показать спектр»", 8);
+    if (s == Spectrum::Off) say(T(L"Спектр убран. Вернуть: кнопка «…», «Показать спектр»"), 8);
     save();
     mainWindow.repaint();
 }
 vector<MenuItem> Player::spectrumMenu() {
-    const wchar_t *names[3] = {L"Кубики", L"Столбики", L"Линия"};
+    const wstring names[3] = {T(L"Кубики"), T(L"Столбики"), T(L"Линия")};
     vector<MenuItem> m;
     for (int i = 0; i < 3; i++) m.push_back({names[i], [this, i] { setSpectrum((Spectrum)i); }, (int)set.spectrum == i});
     m.push_back({L"-"});
-    m.push_back({L"Убрать спектр", [this] { setSpectrum(Spectrum::Off); }});
+    m.push_back({T(L"Убрать спектр"), [this] { setSpectrum(Spectrum::Off); }});
     return m;
 }
 vector<MenuItem> Player::moreMenu(bool all) {
     bool on = duration() > 0;
     vector<MenuItem> m = trackMenu();
-    m.push_back({L"Скорость", nullptr, false, true, speedMenu()});
-    m.push_back({abFrom < 0 ? L"Начало отрезка A-B" : abTo < 0 ? L"Конец отрезка A-B" : L"Убрать отрезок A-B", [this] { pressAB(); }, false, on});
-    m.push_back({L"Поставить закладку", [this] { auto &v = marks[path()]; v.push_back(position()); std::sort(v.begin(), v.end()); say(L"Закладка " + clockText(position())); save(); }, false, on});
+    m.push_back({T(L"Скорость"), nullptr, false, true, speedMenu()});
+    m.push_back({abFrom < 0 ? T(L"Начало отрезка A-B") : abTo < 0 ? T(L"Конец отрезка A-B") : T(L"Убрать отрезок A-B"), [this] { pressAB(); }, false, on});
+    m.push_back({T(L"Поставить закладку"), [this] { auto &v = marks[path()]; v.push_back(position()); std::sort(v.begin(), v.end()); say(T(L"Закладка {1}", clockText(position()))); save(); }, false, on});
     auto k = marks.find(path());
     if (k != marks.end() && !k->second.empty()) {
-        MenuItem a{L"Закладки"};
+        MenuItem a{T(L"Закладки")};
         for (double t : k->second) a.sub.push_back({clockText(t), [this, t] { seek(t); }});
         a.sub.push_back({L"-"});
-        a.sub.push_back({L"Удалить все", [this] { marks.erase(path()); save(); mainWindow.repaint(); }});
+        a.sub.push_back({T(L"Удалить все"), [this] { marks.erase(path()); save(); mainWindow.repaint(); }});
         m.push_back(a);
     }
     m.push_back({L"-"});
     // на минималистическом виде спектра нет
     if (set.kind != Kind::Minimal) {
-        if (set.spectrum == Spectrum::Off) m.push_back({L"Показать спектр", [this] { setSpectrum(Spectrum::Blocks); }});
-        else m.push_back({L"Спектр", nullptr, false, true, spectrumMenu()});
+        if (set.spectrum == Spectrum::Off) m.push_back({T(L"Показать спектр"), [this] { setSpectrum(Spectrum::Blocks); }});
+        else m.push_back({T(L"Спектр"), nullptr, false, true, spectrumMenu()});
     }
     if (all) {
-        m.push_back({L"Перемешать", [this] { shuffle = !shuffle; save(); mainWindow.repaint(); }, shuffle});
-        MenuItem r{L"Повтор"};
-        const wchar_t *names[3] = {L"Выключен", L"Весь список", L"Один трек"};
+        m.push_back({T(L"Перемешать"), [this] { shuffle = !shuffle; save(); mainWindow.repaint(); }, shuffle});
+        MenuItem r{T(L"Повтор")};
+        const wstring names[3] = {T(L"Выключен"), T(L"Весь список"), T(L"Один трек")};
         for (int i = 0; i < 3; i++) r.sub.push_back({names[i], [this, i] { repeat = (Repeat)i; save(); mainWindow.repaint(); }, (int)repeat == i});
         m.push_back(r);
-        m.push_back({L"Стоп", [this] { stop(); }, false, loaded()});
+        m.push_back({T(L"Стоп"), [this] { stop(); }, false, loaded()});
         m.push_back({L"-"});
     }
-    MenuItem s{sleepAt > 0 ? L"Таймер сна, осталось " + clockText(sleepAt - now()) : L"Таймер сна"};
-    s.sub.push_back({L"Выключен", [this] { sleepAt = 0, sleepAfter = false; }, sleepAt <= 0 && !sleepAfter});
-    for (int min : {15, 30, 45, 60, 90}) s.sub.push_back({L"Через " + std::to_wstring(min) + L" минут", [this, min] { sleepAt = now() + min * 60, sleepAfter = false; say(L"Музыка выключится через " + std::to_wstring(min) + L" минут"); }});
-    s.sub.push_back({L"После этого трека", [this] { sleepAfter = true, sleepAt = 0; }, sleepAfter});
+    MenuItem s{sleepAt > 0 ? T(L"Таймер сна{1}", T(L", осталось {1}", clockText(sleepAt - now()))) : T(L"Таймер сна{1}", L"")};
+    s.sub.push_back({T(L"Выключен"), [this] { sleepAt = 0, sleepAfter = false; }, sleepAt <= 0 && !sleepAfter});
+    for (int min : {15, 30, 45, 60, 90}) s.sub.push_back({T(L"Через {1} минут", std::to_wstring(min)), [this, min] { sleepAt = now() + min * 60, sleepAfter = false; say(T(L"Музыка выключится через {1}", clockText(min * 60))); }});
+    s.sub.push_back({T(L"После этого трека"), [this] { sleepAfter = true, sleepAt = 0; }, sleepAfter});
     m.push_back(s);
-    m.push_back({L"Одинаковая громкость", [this] { set.leveling = !set.leveling; applyTone(); save(); }, set.leveling});
+    m.push_back({T(L"Одинаковая громкость"), [this] { set.leveling = !set.leveling; applyTone(); save(); }, set.leveling});
     m.push_back({L"-"});
-    m.push_back({L"Настройки", [] { mainWindow.open(Panel::Settings); }});
-    m.push_back({L"Подсказки и клавиши\tF1", [] { mainWindow.open(Panel::Tips); }});
+    m.push_back({T(L"Фоновые звуки…"), [] { mainWindow.open(Panel::Calm); }, nature.on});
+    m.push_back({T(L"Настройки"), [] { mainWindow.open(Panel::Settings); }});
+    m.push_back({T(L"Подсказки и клавиши") + L"\tF1", [] { mainWindow.open(Panel::Tips); }});
     return m;
 }
