@@ -106,6 +106,20 @@ int wmain(int n, wchar_t **a) {
         { Deck d(utf8(dir + L"нет.mp4"), {}); CHECK(wait(d, [&] { return d.state != Deck::Opening; }) && d.error == L"файл не найден"); }
         for (int i = 0; i < 25; i++) { Deck d(utf8(dir + L"h264.mp4"), {}); if (i % 2) Sleep(i * 6); d.seek(i % 5); } // быстрое закрытие
         { Deck d(utf8(dir + L"h264.mp4"), {}); wait(d, [&] { return d.state == Deck::Ready; }); for (int i = 0; i < 60; i++) d.seek((i * 7 % 10) * 0.8), Sleep(7); d.seek(3); CHECK(wait(d, [&] { auto q = d.picture(); return q && q->t > 2.8 && q->t < 5; })); }
+        for (const wchar_t *f : {L"h264.mp4", L"hevc.mkv"}) { // после каждой перемотки картинка появляется
+            Deck d(utf8(dir + f), {});
+            d.setVolume(0);
+            wait(d, [&] { return d.state == Deck::Ready; });
+            int stuck = 0;
+            for (int i = 0; i < 40; i++) {
+                double to = 0.5 + i * 37 % 60 / 10.0;
+                d.seek(to);
+                if (!wait(d, [&] { auto q = d.picture(); return q && fabs(q->t - d.position()) < 0.3 && fabs(q->t - to) < 2.5; }, 2)) stuck++;
+                Sleep(i % 7 * 9);
+            }
+            if (stuck) printf("%s: картинка замерла %d раз из 40\n", utf8(f).c_str(), stuck);
+            CHECK(stuck == 0);
+        }
         std::atomic<bool> no{false};
         Meta m = probe(dir + L"h264.mp4");
         CHECK(m.ok && m.video && m.duration > 5);

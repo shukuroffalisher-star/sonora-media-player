@@ -361,6 +361,7 @@ struct Mixer {
 
 void Deck::hear() {
     AVCodecContext *c = nullptr;
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST); // звук важнее картинки
     int opened = -1, ser = -1;
     AVFrame *a = av_frame_alloc();
     Mixer mixer;
@@ -544,7 +545,11 @@ void Deck::view() {
         if (end) { Sleep(10); continue; }
         int q = ser;
         AVPacket *p = take(frames, q);
-        if (p && q != ser) { av_packet_free(&p); continue; }
+        if (p && q != ser) { // перемотали только что: это уже ключевой кадр нового места, терять его нельзя
+            ser = q;
+            avcodec_flush_buffers(c);
+            last = NAN, end = false;
+        }
         bool fin = false;
         if (!p) {
             std::lock_guard<std::mutex> l(m);

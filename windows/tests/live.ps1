@@ -20,7 +20,7 @@ D dismiss 'System Properties' dismiss 'Get Started' wait 700 dismiss 'Performanc
 Start-Process $exe
 D wait 2000 size shot "$Out\01-empty.png"
 Start-Process $exe "`"$Media\тема.m4a`""
-D wait 1500 key 0x35 ctrl wait 6000 shot "$Out\02-ambient.png"
+D dismiss 'Get Started' wait 1500 click 230 14 wait 200 key 0x35 ctrl wait 6000 shot "$Out\02-ambient.png"
 Alive 'музыка'
 # сцена «Чёрная дыра»: скачивается с GitHub и включается
 D click 330 300 wait 9000 shot "$Out\03-scene.png"
@@ -108,7 +108,7 @@ Start-Sleep 2
 Remove-Item "$env:SONORA_HOME\*.json" -ErrorAction SilentlyContinue
 $env:SONORA_RELEASES = 'http://127.0.0.1:8099/latest.json'
 $old = (Start-Process $exe -PassThru).Id
-D wait 2000 key 0xBC ctrl wait 300 wheel 200 300 -20 wait 500 shot "$Out\16-update.png" click 180 377 wait 14000 shot "$Out\17-updated.png"
+D wait 2000 click 230 14 wait 300 key 0xBC ctrl wait 300 wheel 200 300 -20 wait 500 shot "$Out\16-update.png" click 180 377 wait 14000 shot "$Out\17-updated.png"
 $new = (Get-Process sonora -ErrorAction SilentlyContinue).Id
 if (-not $new -or $new -eq $old) { Bad "обновление: было $old, стало $new" } else { Write-Host 'Обновление: установилось и запустилось' }
 Stop-Process -Name sonora -ErrorAction SilentlyContinue
