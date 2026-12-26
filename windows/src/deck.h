@@ -71,7 +71,10 @@ private:
     string url;
     DeckOptions opt;
     std::atomic<bool> quit{false}, paused, done{false}, eof{false}, videoDone{false}, chip{false};
-    std::atomic<int> serial{0}, wantAudio{0}, lost{0}, drawn{0}, videoSerial{-1};
+    std::atomic<int> serial{0}, wantAudio{0}, lost{0}, drawn{0}, videoSerial{-1}, clockSerial{-1};
+    bool jumped = false; // после перемотки первый же кадр показываем сразу
+    /// Время того, что слышно. После перемотки, пока звук не начат заново, его нет.
+    double clock() { return clockSerial == serial ? out_.clock() : NAN; }
     std::atomic<float> volume{1};
     std::atomic<double> speed{1}, target{0}, lastVideo{0};
     std::atomic<double> seekTo{-1};

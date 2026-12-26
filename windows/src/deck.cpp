@@ -183,7 +183,7 @@ void Deck::seek(double t) {
 double Deck::position() {
     { std::lock_guard<std::mutex> l(m); if (seekTo >= 0) return seekTo; }
     if (state != Ready) return target;
-    double t = out_.clock();
+    double t = clock();
     if (std::isnan(t)) t = target;
     return duration > 0 ? std::min(std::max(t, 0.0), duration) : std::max(t, 0.0);
 }
@@ -229,6 +229,7 @@ void Deck::read() {
             eof = false, videoDone = false, done = false;
             target = to;
             lastVideo = 0;
+            jumped = true;
             serial++;
             if (seekTo == to) seekTo = -1;
             cv.notify_all();
@@ -432,6 +433,7 @@ void Deck::hear() {
         if (serial != ser) {
             ser = serial;
             out_.flush();
+            clockSerial = ser;
             mixer.reset(), tempo.reset();
             at = target, owed = 0, first = true, drained = false;
             loud = 0;
@@ -575,7 +577,7 @@ void Deck::view() {
                     continue;
                 }
                 // не успеваем: опоздавшие кадры не готовим, но картинка не замирает
-                double clock = out_.clock();
+                double clock = this->clock();
                 bool late = !paused && !std::isnan(clock) && t + d < clock - 0.03 && now() - given < 0.2;
                 // отстали на четверть секунды: догоняем до конца, иначе губы так и не попадут в звук
                 double lag = paused || std::isnan(clock) ? 0 : clock - t;
@@ -616,7 +618,8 @@ std::shared_ptr<Picture> Deck::picture() {
     double t = position();
     std::lock_guard<std::mutex> l(m);
     bool took = false;
-    while (!ready.empty() && (ready.front()->t <= t + 0.002 || !current || current->t > t + 1 || live)) {
+    while (!ready.empty() && (ready.front()->t <= t + 0.002 || !current || jumped || live)) {
+        jumped = false;
         if (took) lost++;
         current = ready.front();
         ready.pop_front();

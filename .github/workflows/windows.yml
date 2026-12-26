@@ -82,7 +82,7 @@ jobs:
         shell: cmd
         run: build\win-i686\tests.exe build\media
       - name: Живая программа
-        if: false # на время поиска ошибки
+        if: always()
         timeout-minutes: 8
         shell: pwsh
         run: |
