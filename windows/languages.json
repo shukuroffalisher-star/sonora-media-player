@@ -1,7 +1,7 @@
 {
  "en": {
   "1. Выберите картину: видео или фотографии\n2. Включите свою музыку или фоновые звуки, их можно смешивать\n3. Разверните на весь экран и ни о чём не думайте": "1. Choose a picture: videos or photos\n2. Play your own music or background sounds, you can mix them\n3. Go full screen and let everything go",
-  "Звуки рождаются прямо на вашем компьютере и не ходят по кругу, поэтому слуху не за что зацепиться. Так проще сосредоточиться, отдохнуть или уснуть.": "The sounds are created right on your computer and never loop, so there is nothing for the ear to catch on. That makes it easier to focus, rest or fall asleep.",
+  "Дождь, море и огонь записаны на природе, а музыка рождается прямо на вашем компьютере. Так проще сосредоточиться, отдохнуть или уснуть.": "The rain, the sea and the fire were recorded in nature, and the music is created right on your computer. That makes it easier to focus, rest or fall asleep.",
   "YouTube не разрешает показывать это видео вне сайта": "YouTube does not allow this video outside its site",
   "Для этого видео нужен компонент Microsoft WebView2": "This video needs Microsoft WebView2",
   "Закладки": "Bookmarks",
@@ -21,7 +21,7 @@
  },
  "de": {
   "1. Выберите картину: видео или фотографии\n2. Включите свою музыку или фоновые звуки, их можно смешивать\n3. Разверните на весь экран и ни о чём не думайте": "1. Wähle ein Bild: Video oder Fotos\n2. Spiele deine Musik oder Hintergrundklänge, beides lässt sich mischen\n3. Geh ins Vollbild und denk an nichts",
-  "Звуки рождаются прямо на вашем компьютере и не ходят по кругу, поэтому слуху не за что зацепиться. Так проще сосредоточиться, отдохнуть или уснуть.": "Die Klänge entstehen direkt auf deinem Computer und laufen nicht in Schleife, das Ohr bleibt also nirgends hängen. So fällt es leichter, sich zu konzentrieren, zu erholen oder einzuschlafen.",
+  "Дождь, море и огонь записаны на природе, а музыка рождается прямо на вашем компьютере. Так проще сосредоточиться, отдохнуть или уснуть.": "Regen, Meer und Feuer wurden in der Natur aufgenommen, die Musik entsteht direkt auf deinem Computer. So fällt es leichter, sich zu konzentrieren, zu erholen oder einzuschlafen.",
   "YouTube не разрешает показывать это видео вне сайта": "YouTube erlaubt dieses Video nur auf der eigenen Seite",
   "Для этого видео нужен компонент Microsoft WebView2": "Für dieses Video wird Microsoft WebView2 benötigt",
   "Закладки": "Lesezeichen",
@@ -41,7 +41,7 @@
  },
  "es": {
   "1. Выберите картину: видео или фотографии\n2. Включите свою музыку или фоновые звуки, их можно смешивать\n3. Разверните на весь экран и ни о чём не думайте": "1. Elige una imagen: vídeo o fotos\n2. Pon tu música o los sonidos de fondo, se pueden mezclar\n3. Pasa a pantalla completa y no pienses en nada",
-  "Звуки рождаются прямо на вашем компьютере и не ходят по кругу, поэтому слуху не за что зацепиться. Так проще сосредоточиться, отдохнуть или уснуть.": "Los sonidos nacen en tu propio ordenador y no se repiten, así que el oído no se engancha a nada. Es más fácil concentrarse, descansar o dormirse.",
+  "Дождь, море и огонь записаны на природе, а музыка рождается прямо на вашем компьютере. Так проще сосредоточиться, отдохнуть или уснуть.": "La lluvia, el mar y el fuego se grabaron en la naturaleza, y la música nace en tu propio ordenador. Es más fácil concentrarse, descansar o dormirse.",
   "YouTube не разрешает показывать это видео вне сайта": "YouTube no permite ver este vídeo fuera de su sitio",
   "Для этого видео нужен компонент Microsoft WebView2": "Este vídeo necesita Microsoft WebView2",
   "Закладки": "Marcadores",
@@ -61,7 +61,7 @@
  },
  "fr": {
   "1. Выберите картину: видео или фотографии\n2. Включите свою музыку или фоновые звуки, их можно смешивать\n3. Разверните на весь экран и ни о чём не думайте": "1. Choisissez une image : vidéo ou photos\n2. Lancez votre musique ou les sons d’ambiance, ils se mélangent\n3. Passez en plein écran et ne pensez à rien",
-  "Звуки рождаются прямо на вашем компьютере и не ходят по кругу, поэтому слуху не за что зацепиться. Так проще сосредоточиться, отдохнуть или уснуть.": "Les sons naissent sur votre ordinateur et ne tournent pas en boucle, l’oreille ne s’accroche donc à rien. Il est plus facile de se concentrer, de se reposer ou de s’endormir.",
+  "Дождь, море и огонь записаны на природе, а музыка рождается прямо на вашем компьютере. Так проще сосредоточиться, отдохнуть или уснуть.": "La pluie, la mer et le feu ont été enregistrés dans la nature, et la musique naît sur votre ordinateur. Il est plus facile de se concentrer, de se reposer ou de s’endormir.",
   "YouTube не разрешает показывать это видео вне сайта": "YouTube n’autorise pas cette vidéo hors de son site",
   "Для этого видео нужен компонент Microsoft WebView2": "Cette vidéo nécessite Microsoft WebView2",
   "Закладки": "Signets",
@@ -81,7 +81,7 @@
  },
  "it": {
   "1. Выберите картину: видео или фотографии\n2. Включите свою музыку или фоновые звуки, их можно смешивать\n3. Разверните на весь экран и ни о чём не думайте": "1. Scegli un’immagine: video o foto\n2. Metti la tua musica o i suoni di sottofondo, si possono mescolare\n3. Passa a tutto schermo e non pensare a nulla",
-  "Звуки рождаются прямо на вашем компьютере и не ходят по кругу, поэтому слуху не за что зацепиться. Так проще сосредоточиться, отдохнуть или уснуть.": "I suoni nascono sul tuo computer e non girano in tondo, così l’orecchio non si aggrappa a nulla. È più facile concentrarsi, riposare o addormentarsi.",
+  "Дождь, море и огонь записаны на природе, а музыка рождается прямо на вашем компьютере. Так проще сосредоточиться, отдохнуть или уснуть.": "La pioggia, il mare e il fuoco sono stati registrati nella natura, mentre la musica nasce sul tuo computer. È più facile concentrarsi, riposare o addormentarsi.",
   "YouTube не разрешает показывать это видео вне сайта": "YouTube non consente questo video fuori dal suo sito",
   "Для этого видео нужен компонент Microsoft WebView2": "Questo video richiede Microsoft WebView2",
   "Закладки": "Segnalibri",
@@ -101,7 +101,7 @@
  },
  "pt": {
   "1. Выберите картину: видео или фотографии\n2. Включите свою музыку или фоновые звуки, их можно смешивать\n3. Разверните на весь экран и ни о чём не думайте": "1. Escolha uma imagem: vídeo ou fotos\n2. Toque a sua música ou os sons de fundo, dá para misturar\n3. Abra em tela cheia e não pense em nada",
-  "Звуки рождаются прямо на вашем компьютере и не ходят по кругу, поэтому слуху не за что зацепиться. Так проще сосредоточиться, отдохнуть или уснуть.": "Os sons nascem no próprio computador e não se repetem, por isso o ouvido não se prende a nada. Fica mais fácil se concentrar, descansar ou dormir.",
+  "Дождь, море и огонь записаны на природе, а музыка рождается прямо на вашем компьютере. Так проще сосредоточиться, отдохнуть или уснуть.": "A chuva, o mar e o fogo foram gravados na natureza, e a música nasce no próprio computador. Fica mais fácil se concentrar, descansar ou dormir.",
   "YouTube не разрешает показывать это видео вне сайта": "O YouTube não permite este vídeo fora do site",
   "Для этого видео нужен компонент Microsoft WebView2": "Este vídeo precisa do Microsoft WebView2",
   "Закладки": "Marcadores",
@@ -121,7 +121,7 @@
  },
  "nl": {
   "1. Выберите картину: видео или фотографии\n2. Включите свою музыку или фоновые звуки, их можно смешивать\n3. Разверните на весь экран и ни о чём не думайте": "1. Kies een beeld: video of foto’s\n2. Zet je muziek of achtergrondgeluiden aan, mengen kan ook\n3. Ga naar volledig scherm en denk nergens aan",
-  "Звуки рождаются прямо на вашем компьютере и не ходят по кругу, поэтому слуху не за что зацепиться. Так проще сосредоточиться, отдохнуть или уснуть.": "De geluiden ontstaan op je eigen computer en herhalen zich niet, dus je oor blijft nergens aan haken. Zo kun je je makkelijker concentreren, uitrusten of in slaap vallen.",
+  "Дождь, море и огонь записаны на природе, а музыка рождается прямо на вашем компьютере. Так проще сосредоточиться, отдохнуть или уснуть.": "De regen, de zee en het vuur zijn in de natuur opgenomen, de muziek ontstaat op je eigen computer. Zo kun je je makkelijker concentreren, uitrusten of in slaap vallen.",
   "YouTube не разрешает показывать это видео вне сайта": "YouTube staat deze video buiten de eigen site niet toe",
   "Для этого видео нужен компонент Microsoft WebView2": "Voor deze video is Microsoft WebView2 nodig",
   "Закладки": "Bladwijzers",
@@ -141,7 +141,7 @@
  },
  "pl": {
   "1. Выберите картину: видео или фотографии\n2. Включите свою музыку или фоновые звуки, их можно смешивать\n3. Разверните на весь экран и ни о чём не думайте": "1. Wybierz obraz: wideo lub zdjęcia\n2. Włącz swoją muzykę albo dźwięki tła, można je mieszać\n3. Przejdź na pełny ekran i o niczym nie myśl",
-  "Звуки рождаются прямо на вашем компьютере и не ходят по кругу, поэтому слуху не за что зацепиться. Так проще сосредоточиться, отдохнуть или уснуть.": "Dźwięki powstają wprost na twoim komputerze i nie chodzą w kółko, więc ucho nie ma się czego uczepić. Tak łatwiej się skupić, odpocząć lub zasnąć.",
+  "Дождь, море и огонь записаны на природе, а музыка рождается прямо на вашем компьютере. Так проще сосредоточиться, отдохнуть или уснуть.": "Deszcz, morze i ogień nagrano w naturze, a muzyka powstaje wprost na twoim komputerze. Tak łatwiej się skupić, odpocząć lub zasnąć.",
   "YouTube не разрешает показывать это видео вне сайта": "YouTube nie pozwala na ten film poza swoją stroną",
   "Для этого видео нужен компонент Microsoft WebView2": "Ten film wymaga Microsoft WebView2",
   "Закладки": "Zakładki",
@@ -161,7 +161,7 @@
  },
  "uk": {
   "1. Выберите картину: видео или фотографии\n2. Включите свою музыку или фоновые звуки, их можно смешивать\n3. Разверните на весь экран и ни о чём не думайте": "1. Виберіть картину: відео або фотографії\n2. Увімкніть свою музику або фонові звуки, їх можна змішувати\n3. Розгорніть на весь екран і ні про що не думайте",
-  "Звуки рождаются прямо на вашем компьютере и не ходят по кругу, поэтому слуху не за что зацепиться. Так проще сосредоточиться, отдохнуть или уснуть.": "Звуки народжуються просто на вашому комп’ютері і не ходять по колу, тож слуху нема за що зачепитися. Так легше зосередитися, відпочити або заснути.",
+  "Дождь, море и огонь записаны на природе, а музыка рождается прямо на вашем компьютере. Так проще сосредоточиться, отдохнуть или уснуть.": "Дощ, море й вогонь записано на природі, а музика народжується просто на вашому комп’ютері. Так легше зосередитися, відпочити або заснути.",
   "YouTube не разрешает показывать это видео вне сайта": "YouTube не дозволяє показувати це відео поза сайтом",
   "Для этого видео нужен компонент Microsoft WebView2": "Для цього відео потрібен компонент Microsoft WebView2",
   "Закладки": "Закладки",
@@ -181,7 +181,7 @@
  },
  "tr": {
   "1. Выберите картину: видео или фотографии\n2. Включите свою музыку или фоновые звуки, их можно смешивать\n3. Разверните на весь экран и ни о чём не думайте": "1. Bir görüntü seçin: video veya fotoğraf\n2. Kendi müziğinizi veya arka plan seslerini açın, karıştırabilirsiniz\n3. Tam ekrana geçin ve hiçbir şey düşünmeyin",
-  "Звуки рождаются прямо на вашем компьютере и не ходят по кругу, поэтому слуху не за что зацепиться. Так проще сосредоточиться, отдохнуть или уснуть.": "Sesler doğrudan bilgisayarınızda oluşur ve başa sarmaz, bu yüzden kulağın takılacağı bir şey yoktur. Böylece odaklanmak, dinlenmek ya da uyumak kolaylaşır.",
+  "Дождь, море и огонь записаны на природе, а музыка рождается прямо на вашем компьютере. Так проще сосредоточиться, отдохнуть или уснуть.": "Yağmur, deniz ve ateş doğada kaydedildi, müzik ise doğrudan bilgisayarınızda oluşur. Böylece odaklanmak, dinlenmek ya da uyumak kolaylaşır.",
   "YouTube не разрешает показывать это видео вне сайта": "YouTube bu videoya kendi sitesi dışında izin vermiyor",
   "Для этого видео нужен компонент Microsoft WebView2": "Bu video için Microsoft WebView2 gerekiyor",
   "Закладки": "Yer imleri",
@@ -201,7 +201,7 @@
  },
  "ar": {
   "1. Выберите картину: видео или фотографии\n2. Включите свою музыку или фоновые звуки, их можно смешивать\n3. Разверните на весь экран и ни о чём не думайте": "1. اختر صورة: فيديو أو صورًا\n2. شغّل موسيقاك أو أصوات الخلفية، ويمكن مزجها\n3. انتقل إلى ملء الشاشة ولا تفكر في شيء",
-  "Звуки рождаются прямо на вашем компьютере и не ходят по кругу, поэтому слуху не за что зацепиться. Так проще сосредоточиться, отдохнуть или уснуть.": "تولد الأصوات على حاسوبك مباشرة ولا تتكرر، فلا يعلق السمع بشيء. هكذا يسهل التركيز أو الراحة أو النوم.",
+  "Дождь, море и огонь записаны на природе, а музыка рождается прямо на вашем компьютере. Так проще сосредоточиться, отдохнуть или уснуть.": "المطر والبحر والنار مسجلة في الطبيعة، أما الموسيقى فتولد على حاسوبك مباشرة. هكذا يسهل التركيز أو الراحة أو النوم.",
   "YouTube не разрешает показывать это видео вне сайта": "لا يسمح YouTube بعرض هذا الفيديو خارج موقعه",
   "Для этого видео нужен компонент Microsoft WebView2": "يحتاج هذا الفيديو إلى Microsoft WebView2",
   "Закладки": "الإشارات المرجعية",
@@ -221,7 +221,7 @@
  },
  "hi": {
   "1. Выберите картину: видео или фотографии\n2. Включите свою музыку или фоновые звуки, их можно смешивать\n3. Разверните на весь экран и ни о чём не думайте": "1. दृश्य चुनें: वीडियो या फ़ोटो\n2. अपना संगीत या पृष्ठभूमि की ध्वनियाँ चलाएँ, दोनों मिल सकते हैं\n3. पूरी स्क्रीन करें और कुछ न सोचें",
-  "Звуки рождаются прямо на вашем компьютере и не ходят по кругу, поэтому слуху не за что зацепиться. Так проще сосредоточиться, отдохнуть или уснуть.": "ध्वनियाँ सीधे आपके कंप्यूटर पर बनती हैं और दोहराई नहीं जातीं, इसलिए कान कहीं अटकता नहीं। इससे एकाग्र होना, आराम करना या सोना आसान होता है।",
+  "Дождь, море и огонь записаны на природе, а музыка рождается прямо на вашем компьютере. Так проще сосредоточиться, отдохнуть или уснуть.": "बारिश, समुद्र और आग प्रकृति में रिकॉर्ड किए गए हैं, और संगीत सीधे आपके कंप्यूटर पर बनता है। इससे एकाग्र होना, आराम करना या सोना आसान होता है।",
   "YouTube не разрешает показывать это видео вне сайта": "YouTube इस वीडियो को अपनी साइट के बाहर दिखाने नहीं देता",
   "Для этого видео нужен компонент Microsoft WebView2": "इस वीडियो के लिए Microsoft WebView2 चाहिए",
   "Закладки": "बुकमार्क",
@@ -241,7 +241,7 @@
  },
  "id": {
   "1. Выберите картину: видео или фотографии\n2. Включите свою музыку или фоновые звуки, их можно смешивать\n3. Разверните на весь экран и ни о чём не думайте": "1. Pilih gambar: video atau foto\n2. Putar musik Anda atau suara latar, keduanya bisa dicampur\n3. Buka layar penuh dan lepaskan semua pikiran",
-  "Звуки рождаются прямо на вашем компьютере и не ходят по кругу, поэтому слуху не за что зацепиться. Так проще сосредоточиться, отдохнуть или уснуть.": "Suara lahir langsung di komputer Anda dan tidak berputar-putar, jadi telinga tidak tersangkut pada apa pun. Lebih mudah untuk fokus, beristirahat, atau tertidur.",
+  "Дождь, море и огонь записаны на природе, а музыка рождается прямо на вашем компьютере. Так проще сосредоточиться, отдохнуть или уснуть.": "Hujan, laut, dan api direkam di alam, sedangkan musiknya lahir langsung di komputer Anda. Lebih mudah untuk fokus, beristirahat, atau tertidur.",
   "YouTube не разрешает показывать это видео вне сайта": "YouTube tidak mengizinkan video ini di luar situsnya",
   "Для этого видео нужен компонент Microsoft WebView2": "Video ini memerlukan Microsoft WebView2",
   "Закладки": "Penanda",
@@ -261,7 +261,7 @@
  },
  "vi": {
   "1. Выберите картину: видео или фотографии\n2. Включите свою музыку или фоновые звуки, их можно смешивать\n3. Разверните на весь экран и ни о чём не думайте": "1. Chọn hình: video hoặc ảnh\n2. Bật nhạc của bạn hoặc âm thanh nền, có thể phối cùng nhau\n3. Mở toàn màn hình và đừng nghĩ ngợi gì",
-  "Звуки рождаются прямо на вашем компьютере и не ходят по кругу, поэтому слуху не за что зацепиться. Так проще сосредоточиться, отдохнуть или уснуть.": "Âm thanh được tạo ngay trên máy tính của bạn và không lặp vòng, nên tai không vướng vào điều gì. Nhờ vậy dễ tập trung, nghỉ ngơi hoặc ngủ hơn.",
+  "Дождь, море и огонь записаны на природе, а музыка рождается прямо на вашем компьютере. Так проще сосредоточиться, отдохнуть или уснуть.": "Mưa, biển và lửa được ghi âm giữa thiên nhiên, còn âm nhạc được tạo ngay trên máy tính của bạn. Nhờ vậy dễ tập trung, nghỉ ngơi hoặc ngủ hơn.",
   "YouTube не разрешает показывать это видео вне сайта": "YouTube không cho phép xem video này ngoài trang của họ",
   "Для этого видео нужен компонент Microsoft WebView2": "Video này cần Microsoft WebView2",
   "Закладки": "Dấu trang",
@@ -281,7 +281,7 @@
  },
  "ja": {
   "1. Выберите картину: видео или фотографии\n2. Включите свою музыку или фоновые звуки, их можно смешивать\n3. Разверните на весь экран и ни о чём не думайте": "1. 映像を選ぶ:ビデオ、写真\n2. 自分の音楽か環境音を流す。混ぜることもできます\n3. フルスクリーンにして、何も考えない",
-  "Звуки рождаются прямо на вашем компьютере и не ходят по кругу, поэтому слуху не за что зацепиться. Так проще сосредоточиться, отдохнуть или уснуть.": "音はあなたのパソコン で直接生まれ、繰り返しがないので、耳が何かに引っかかることがありません。集中も、休息も、眠りも楽になります。",
+  "Дождь, море и огонь записаны на природе, а музыка рождается прямо на вашем компьютере. Так проще сосредоточиться, отдохнуть или уснуть.": "雨と海と火は自然の中で録音したもの、音楽はあなたのパソコンで直接生まれます。集中も、休息も、眠りも楽になります。",
   "YouTube не разрешает показывать это видео вне сайта": "YouTube はこのビデオをサイト外で表示することを許可していません",
   "Для этого видео нужен компонент Microsoft WebView2": "このビデオには Microsoft WebView2 が必要です",
   "Закладки": "ブックマーク",
@@ -301,7 +301,7 @@
  },
  "ko": {
   "1. Выберите картину: видео или фотографии\n2. Включите свою музыку или фоновые звуки, их можно смешивать\n3. Разверните на весь экран и ни о чём не думайте": "1. 화면을 고르세요: 비디오 또는 사진\n2. 내 음악이나 배경 소리를 켜세요. 함께 섞을 수 있습니다\n3. 전체 화면으로 펼치고 아무 생각도 하지 마세요",
-  "Звуки рождаются прямо на вашем компьютере и не ходят по кругу, поэтому слуху не за что зацепиться. Так проще сосредоточиться, отдохнуть или уснуть.": "소리는 바로 내 컴퓨터에서 만들어지고 되풀이되지 않아 귀에 걸리는 것이 없습니다. 그래서 집중하고 쉬고 잠들기가 더 쉽습니다.",
+  "Дождь, море и огонь записаны на природе, а музыка рождается прямо на вашем компьютере. Так проще сосредоточиться, отдохнуть или уснуть.": "비와 바다와 불은 자연에서 녹음했고, 음악은 바로 내 컴퓨터에서 만들어집니다. 그래서 집중하고 쉬고 잠들기가 더 쉽습니다.",
   "YouTube не разрешает показывать это видео вне сайта": "YouTube가 이 비디오를 사이트 밖에서 보여 주는 것을 허용하지 않습니다",
   "Для этого видео нужен компонент Microsoft WebView2": "이 비디오에는 Microsoft WebView2가 필요합니다",
   "Закладки": "책갈피",
@@ -321,7 +321,7 @@
  },
  "zh": {
   "1. Выберите картину: видео или фотографии\n2. Включите свою музыку или фоновые звуки, их можно смешивать\n3. Разверните на весь экран и ни о чём не думайте": "1. 选择画面:视频或照片\n2. 播放自己的音乐或背景声音,两者可以混合\n3. 切换到全屏,什么都不用想",
-  "Звуки рождаются прямо на вашем компьютере и не ходят по кругу, поэтому слуху не за что зацепиться. Так проще сосредоточиться, отдохнуть или уснуть.": "声音直接在您的电脑 上生成,不会循环重复,耳朵也就不会被什么勾住。这样更容易专注、休息或入睡。",
+  "Дождь, море и огонь записаны на природе, а музыка рождается прямо на вашем компьютере. Так проще сосредоточиться, отдохнуть или уснуть.": "雨声、海声和火声都是在大自然中录制的,音乐则直接在您的电脑上生成。这样更容易专注、休息或入睡。",
   "YouTube не разрешает показывать это видео вне сайта": "YouTube 不允许在其网站之外播放此视频",
   "Для этого видео нужен компонент Microsoft WebView2": "此视频需要 Microsoft WebView2",
   "Закладки": "书签",

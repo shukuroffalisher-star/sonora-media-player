@@ -699,6 +699,35 @@ vector<float> levelsOf(const wstring &path, const std::atomic<bool> &cancel) {
     return out;
 }
 
+vector<short> recordOf(const wstring &path) {
+    vector<short> out;
+    AVFormatContext *f = quickOpen(path, nullptr);
+    if (!f) return out;
+    int n = av_find_best_stream(f, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
+    AVCodecContext *c = n >= 0 ? decoder(f->streams[n], false) : nullptr;
+    if (c) {
+        AVPacket *p = av_packet_alloc();
+        AVFrame *a = av_frame_alloc();
+        Mixer mixer;
+        vector<float> x;
+        out.reserve((size_t)(std::min(std::max(lengthOf(f), 0.0), 600.0) * kRate) * 2 + 8192);
+        for (bool more = true; more;) {
+            more = av_read_frame(f, p) >= 0;
+            if (more && p->stream_index != n) { av_packet_unref(p); continue; }
+            avcodec_send_packet(c, more ? p : nullptr);
+            av_packet_unref(p);
+            while (avcodec_receive_frame(c, a) >= 0) {
+                mixer.run(a, x);
+                for (float v : x) out.push_back((short)(std::min(std::max(v, -1.f), 1.f) * 32767));
+                av_frame_unref(a);
+            }
+        }
+        av_packet_free(&p), av_frame_free(&a), avcodec_free_context(&c);
+    }
+    avformat_close_input(&f);
+    return out;
+}
+
 /// Убирает разметку: «{\i1}», «<b>», служебные поля ASS.
 static wstring plain(const char *text, bool ass) {
     string s = text;

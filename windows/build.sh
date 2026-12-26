@@ -45,7 +45,7 @@ R=../..
 "$HOST-g++-posix" $(echo "$FLAGS" | sed "s#-I$LIB#-I$R/$LIB#; s#-isystem $WV#-isystem $R/$WV#") $R/windows/tests/drive.cpp obj/paint.o obj/base.o obj/sound.o $SYS $LINK -s -o drive.exe
 BITS=x64; [ "$ARCH" = i686 ] && BITS=x86
 cp "$R/$WV/build/native/$BITS/WebView2Loader.dll" .
-{ cat "$R/$LIB/Licenses.txt"; printf '\n===== WebView2 Loader =====\n\n'; cat "$R/$WV/LICENSE.txt"; printf '\n===== Sonora =====\n\n'; cat $R/LICENSE; } >Licenses.txt
+{ cat "$R/$LIB/Licenses.txt"; printf '\n===== WebView2 Loader =====\n\n'; cat "$R/$WV/LICENSE.txt"; printf '\n===== Sonora =====\n\n'; cat $R/LICENSE; printf '\n\n'; cat $R/Sounds/SOUNDS.txt; } >Licenses.txt
 
 # ничего новее Windows 7
 "$HOST-objdump" -p sonora.exe | grep -E "DLL Name|^\s+[0-9a-f]+\s+[0-9]+ " | awk '/DLL Name/{d=$3;next}{print d, $3}' | sort >imports.txt

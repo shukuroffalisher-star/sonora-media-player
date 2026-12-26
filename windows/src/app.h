@@ -183,6 +183,7 @@ public:
 private:
     struct Calm *calm = nullptr;
     std::atomic<bool> want{false};
+    bool loading(int i);
 };
 extern Nature nature;
 /// Голос приветствия на английском, в большом зале. Молчит, если такого голоса в Windows нет.

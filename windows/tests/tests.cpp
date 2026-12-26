@@ -38,6 +38,19 @@ int wmain(int n, wchar_t **a) {
     CHECK(!setWords("[]"));
     setWords("{}");
     CHECK(isPhotoFile(L"a.JPG") && !isPhotoFile(L"a.mp4") && isPhotoFile(L"b.heic"));
+    // настоящие записи: открываются, нужной длины и слышны
+    for (const wchar_t *n : {L"rain", L"sea", L"wind", L"fire", L"thunder", L"stream", L"leaves", L"crickets", L"saturn", L"ice"}) {
+        vector<short> pcm = recordOf(wstring(L"Sounds\\") + n + L".m4a");
+        CHECK(pcm.size() > 2u * 48000 * 50);
+        if (pcm.empty()) continue;
+        Calm *c = calm_new(7);
+        calm_record(c, CALM_ICE, pcm.data(), (int)(pcm.size() / 2));
+        calm_volume(c, CALM_ICE, 1);
+        float b[2 * 960], top = 0;
+        for (int i = 0; i < 1500; i++) { calm_render(c, b, 960); for (float v : b) top = std::max(top, std::isfinite(v) ? fabsf(v) : 99.f); }
+        CHECK(top > 0.02f && top <= 1.f);
+        calm_free(c);
+    }
     // фоновые звуки: каждый слышен, без перегрузки
     for (int k = 0; k < CALM_COUNT; k++) {
         if (k == CALM_ICE) continue; // без записи молчит

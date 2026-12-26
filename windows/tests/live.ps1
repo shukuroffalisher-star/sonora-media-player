@@ -22,6 +22,7 @@ Stop-Process -Name StartMenuExperienceHost -Force -ErrorAction SilentlyContinue 
 Start-Process $Setup '/S' -Wait
 $exe = "$env:LOCALAPPDATA\Programs\Sonora\sonora.exe"
 if (-not (Test-Path $exe)) { Bad 'не установилось'; exit 1 }
+if ((Get-ChildItem "$(Split-Path $exe)\Sounds\*.m4a" -ErrorAction SilentlyContinue).Count -ne 10) { Bad 'записи звуков не установились' }
 D dismiss 'System Properties' dismiss 'Get Started' wait 700 dismiss 'Performance Options'
 Start-Process $exe
 D wait 2000 size shot "$Out\01-empty.png"
@@ -155,6 +156,6 @@ Remove-Item -Recurse $dir -ErrorAction SilentlyContinue
 Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 5 -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'sonora' } | ForEach-Object { Bad $_.Message }
 Start-Process "$env:LOCALAPPDATA\Programs\Sonora\uninstall.exe" '/S' -Wait
 Start-Sleep 3
-if (Test-Path $exe) { Bad 'не удалилась' }
+if (Test-Path (Split-Path $exe)) { Bad 'не удалилась' }
 Write-Host "Живая проверка: ошибок $fail"
 exit $fail

@@ -105,6 +105,8 @@ private:
 struct Meta { bool ok = false; wstring title, artist; double duration = 0; bool video = false; };
 Meta probe(const wstring &path);
 /// Громкость по всей длине, 600 столбиков.
+/// Весь звук файла: стерео `kRate` вперемежку. Пусто, если не открылся.
+vector<short> recordOf(const wstring &path);
 vector<float> levelsOf(const wstring &path, const std::atomic<bool> &cancel);
 /// Субтитры из файла рядом или из дорожки `stream` самого видео.
 vector<Cue> subtitlesOf(const wstring &path, int stream, const std::atomic<bool> &cancel);

@@ -192,9 +192,8 @@ const vector<wstring> &myPhotos(bool fresh) {
 const vector<const wchar_t *> natureNames = {
     L"Дождь", L"Прибой", L"Ветер", L"Огонь", L"Мягкий шум", L"Тихая музыка", L"Поющая чаша", L"Ритм для наушников", L"Далёкая гроза", L"Ручей", L"Листва", L"Сверчки", L"Капли в пещере",
     L"Глубокий космос", L"Гул корабля", L"Солнечный ветер", L"Звёздная пыль", L"Пульсар", L"Голоса планет", L"Хор", L"Колокольчики", L"Белый шум", L"Вентилятор", L"Салон самолёта", L"Ночной поезд", L"Поющий лёд"};
-// «Поющий лёд» появится в окне вместе с настоящими записями
 const vector<std::pair<const wchar_t *, vector<int>>> natureGroups = {
-    {L"Космос", {13, 14, 15, 16, 17, 18}}, {L"Природа", {0, 8, 1, 9, 2, 10, 11, 3, 12}}, {L"Музыка", {5, 19, 6, 20, 7}}, {L"Ровные шумы", {4, 21, 22, 23, 24}}};
+    {L"Космос", {13, 18, 25, 16, 15, 14, 17}}, {L"Природа", {0, 8, 1, 9, 2, 10, 11, 3, 12}}, {L"Музыка", {5, 19, 6, 20, 7}}, {L"Ровные шумы", {4, 21, 22, 23, 24}}};
 static MixSet mixSet(const wchar_t *name, std::map<int, double> v, double beat) {
     MixSet s{name, Mix()};
     for (int i = 0; i < CALM_COUNT; i++) s.mix.volumes[i] = v.count(i) ? v[i] : 0;
@@ -208,7 +207,7 @@ const vector<MixSet> natureSets = {
     mixSet(L"Ночной берег", {{1, .65}, {13, .4}, {5, .35}}, 2.5), mixSet(L"Храм", {{19, .6}, {6, .55}, {13, .35}}, 6), mixSet(L"Ночной экспресс", {{24, .5}, {5, .5}, {0, .25}}, 2.5),
     mixSet(L"Перелёт", {{23, .45}, {13, .5}, {5, .3}}, 16)};
 
-Mix::Mix() : volumes(CALM_COUNT, 0.0) { volumes[0] = 0.6, volumes[4] = 0.45, volumes[5] = 0.5, volumes[7] = 0.3; }
+Mix::Mix() : volumes(CALM_COUNT, 0.0) { volumes[13] = 0.55, volumes[5] = 0.6, volumes[0] = 0.35; }
 void Mix::read(const Json &j) {
     if (j.type != Json::Object) return;
     auto hold = [](double x, double a, double b) { return std::min(std::max(x, a), b); };
@@ -224,9 +223,34 @@ Json Mix::json() const {
     j.set("volumes", v), j.set("volume", volume), j.set("beat", beat), j.set("tone", tone), j.set("shape", s);
     return j;
 }
+/// Настоящая запись из папки Sounds рядом с программой. Читается, когда звук понадобился, и остаётся в памяти.
+bool Nature::loading(int i) {
+    static const std::map<int, const wchar_t *> files = {{0, L"rain"}, {1, L"sea"}, {2, L"wind"}, {3, L"fire"}, {8, L"thunder"}, {9, L"stream"}, {10, L"leaves"}, {11, L"crickets"}, {18, L"saturn"}, {25, L"ice"}};
+    static std::set<int> asked, waiting; // только из главного потока
+    auto f = files.find(i);
+    if (f == files.end()) return false;
+    if (asked.insert(i).second) {
+        wchar_t me[4096] = L"";
+        GetModuleFileNameW(nullptr, me, 4096);
+        wstring path = me;
+        path = path.substr(0, path.find_last_of(L'\\')) + L"\\Sounds\\" + f->second + L".m4a";
+        if (!exists(path)) return false;
+        waiting.insert(i);
+        std::thread([this, i, path] {
+            auto *pcm = new vector<short>(recordOf(path)); // живёт столько же, сколько программа
+            post([this, i, pcm] {
+                if (!pcm->empty()) calm_record(calm, i, pcm->data(), (int)(pcm->size() / 2));
+                waiting.erase(i);
+                apply();
+            });
+        }).detach();
+    }
+    return waiting.count(i) > 0;
+}
 void Nature::apply() {
     if (!calm) return;
-    for (int i = 0; i < CALM_COUNT; i++) calm_volume(calm, i, on ? (float)mix.volumes[i] : 0);
+    // пока запись читается, звук молчит, а не подменяется рассчитанным
+    for (int i = 0; i < CALM_COUNT; i++) calm_volume(calm, i, on && mix.volumes[i] > 0 && !loading(i) ? (float)mix.volumes[i] : 0);
     float v = player.muted ? 0 : player.volume;
     calm_master(calm, (float)mix.volume * v * v);
     calm_beat(calm, (float)mix.beat), calm_tone(calm, (float)mix.tone);
@@ -258,10 +282,10 @@ void Nature::set(bool x) {
 void Nature::surprise() { // основа и один-три звука сверху
     static unsigned seed = GetTickCount();
     auto any = [](double a, double b) { seed = seed * 1664525u + 1013904223u; return a + (b - a) * (seed >> 8) / 16777216.0; };
-    const int base[] = {0, 1, 4, 9, 13, 14, 15, 24}, top[] = {2, 5, 6, 8, 10, 11, 12, 16, 18, 19, 20};
+    const int base[] = {0, 1, 4, 9, 13, 14, 15, 24}, top[] = {2, 5, 6, 8, 10, 11, 12, 16, 18, 19, 20, 25};
     std::fill(mix.volumes.begin(), mix.volumes.end(), 0);
     mix.volumes[base[(int)any(0, 8)]] = any(0.5, 0.75);
-    for (int i = 0, n = (int)any(1, 4); i < n; i++) mix.volumes[top[(int)any(0, 11)]] = any(0.25, 0.55);
+    for (int i = 0, n = (int)any(1, 4); i < n; i++) mix.volumes[top[(int)any(0, 12)]] = any(0.25, 0.55);
     set(true);
 }
 int Nature::chosen() const {
