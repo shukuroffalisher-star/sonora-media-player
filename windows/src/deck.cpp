@@ -567,7 +567,9 @@ void Deck::view() {
             // не успеваем: опоздавшие кадры не готовим, но картинка не замирает
             double clock = out_.clock();
             bool late = !paused && !std::isnan(clock) && t + d < clock - 0.03 && now() - given < 0.2;
-            c->skip_frame = !paused && !std::isnan(clock) && t < clock - 0.4 ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
+            // отстали на четверть секунды: догоняем до конца, иначе губы так и не попадут в звук
+            double lag = paused || std::isnan(clock) ? 0 : clock - t;
+            c->skip_frame = lag > (c->skip_frame == AVDISCARD_NONREF ? 0.05 : 0.25) ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
             if (late) lost++;
             else if (!show(v, t, d) && c->hw_device_ctx) {
                 // видеочип подвёл: дальше считает процессор

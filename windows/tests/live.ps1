@@ -16,7 +16,7 @@ Write-Host (Get-CimInstance Win32_OperatingSystem).Caption
 Start-Process $Setup '/S' -Wait
 $exe = "$env:LOCALAPPDATA\Programs\Sonora\sonora.exe"
 if (-not (Test-Path $exe)) { Bad 'не установилось'; exit 1 }
-D dismiss 'System Properties' dismiss 'Get Started'
+D dismiss 'System Properties' dismiss 'Get Started' wait 700 dismiss 'Performance Options'
 Start-Process $exe
 D wait 2000 size shot "$Out\01-empty.png"
 Start-Process $exe "`"$Media\тема.m4a`""
