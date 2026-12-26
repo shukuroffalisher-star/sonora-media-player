@@ -3,17 +3,41 @@ import AppKit
 
 /// Картинка. Кадры показывает сама macOS, главный поток в этом не участвует.
 final class PictureView: NSView {
-    let video = AVSampleBufferDisplayLayer()
+    private(set) var video = PictureView.make()
+    private static func make() -> AVSampleBufferDisplayLayer {
+        let v = AVSampleBufferDisplayLayer()
+        v.videoGravity = .resize
+        v.preventsDisplaySleepDuringVideoPlayback = false
+        return v
+    }
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
         layer?.backgroundColor = .black
         layer?.masksToBounds = true
-        video.videoGravity = .resize
-        video.preventsDisplaySleepDuringVideoPlayback = false
         layer?.addSublayer(video)
     }
     required init?(coder: NSCoder) { fatalError() }
+
+    /// Новой картине свой слой: в очереди прежнего ещё лежат старые кадры, и новые ждали бы за ними.
+    /// Старая картина тает под новой.
+    func renew(_ fade: Double) {
+        let old = video
+        video = Self.make()
+        layer?.addSublayer(video)
+        let a = CABasicAnimation(keyPath: "opacity")
+        (a.fromValue, a.toValue, a.duration) = (0, 1, fade)
+        a.beginTime = CACurrentMediaTime() + 0.2 // пока придут первые кадры
+        a.fillMode = .backwards
+        a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        CATransaction.begin()
+        CATransaction.setCompletionBlock {
+            old.flushAndRemoveImage()
+            old.removeFromSuperlayer()
+        }
+        video.add(a, forKey: "come")
+        CATransaction.commit()
+    }
     override func hitTest(_ p: NSPoint) -> NSView? { nil }
 
     /// `whole` вписывает кадр, иначе он закрывает всё, а лишнее по краям обрезается.

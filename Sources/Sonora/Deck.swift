@@ -179,6 +179,9 @@ final class Deck: @unchecked Sendable {
         wake.unlock()
     }
 
+    /// Время последнего кадра, отданного экрану. Стоит на месте, значит картинка застряла.
+    var latest: Double { wake.lock(); defer { wake.unlock() }; return shown.last?.time ?? -1 }
+
     /// Кадр, который сейчас на экране.
     func picture(at time: Double) -> CVPixelBuffer? {
         wake.lock()
@@ -452,6 +455,8 @@ final class Deck: @unchecked Sendable {
                 if bound !== layer {
                     bound = layer
                     beat = Beat()
+                    // в очереди слоя могли остаться кадры прежнего файла: новые встали бы за ними
+                    layer.flush()
                     layer.controlTimebase = beat.timebase
                 }
                 beat.follow(time, speed)
@@ -465,7 +470,12 @@ final class Deck: @unchecked Sendable {
                     // при ускорении экран не успеет показать все кадры
                     if !first && speed > 1.2 && f.time > lastShown && (f.time - lastShown) / speed < 0.012 { continue }
                     if let sample = sample(f, now: first) {
-                        layer.enqueue(sample)
+                        // слой уже могли отдать другому файлу
+                        wake.lock()
+                        let mine = self.layer === layer && !stopped
+                        if mine { layer.enqueue(sample) }
+                        wake.unlock()
+                        if !mine { break }
                         lastShown = f.time
                     }
                     wake.lock()

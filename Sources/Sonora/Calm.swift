@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import CSonora
 
 /// Фоновые звуки: дождь, прибой, космос, музыка. Играют сами по себе или вместе с треками.
@@ -40,11 +41,11 @@ let calmNames = [
     L("Дождь"), L("Прибой"), L("Ветер"), L("Огонь"), L("Мягкий шум"), L("Тихая музыка"), L("Поющая чаша"), L("Ритм для наушников"),
     L("Далёкая гроза"), L("Ручей"), L("Листва"), L("Сверчки"), L("Капли в пещере"),
     L("Глубокий космос"), L("Гул корабля"), L("Солнечный ветер"), L("Звёздная пыль"), L("Пульсар"), L("Голоса планет"),
-    L("Хор"), L("Колокольчики"), L("Белый шум"), L("Вентилятор"), L("Салон самолёта"), L("Ночной поезд"),
+    L("Хор"), L("Колокольчики"), L("Белый шум"), L("Вентилятор"), L("Салон самолёта"), L("Ночной поезд"), L("Поющий лёд"),
 ]
 /// Как звуки разложены в окне: номера из `calmNames`.
 let calmGroups: [(name: String, sounds: [Int])] = [
-    (L("Космос"), [13, 14, 15, 16, 17, 18]),
+    (L("Космос"), [13, 18, 25, 16, 15, 14, 17]),
     (L("Природа"), [0, 8, 1, 9, 2, 10, 11, 3, 12]),
     (L("Музыка"), [5, 19, 6, 20, 7]),
     (L("Ровные шумы"), [4, 21, 22, 23, 24]),
@@ -53,31 +54,75 @@ private func calmSet(_ name: String, _ v: [Int: Double], _ beat: Double) -> (nam
     (name, calmNames.indices.map { v[$0] ?? 0 }, beat)
 }
 let calmSets: [(name: String, volumes: [Double], beat: Double)] = [
-    calmSet(L("Сон"), [0: 0.6, 4: 0.45, 5: 0.5, 7: 0.3], 2.5),
-    calmSet(L("Медитация"), [1: 0.45, 5: 0.6, 6: 0.6, 7: 0.35], 6),
-    calmSet(L("Отдых"), [2: 0.4, 3: 0.7, 5: 0.55, 7: 0.3], 10),
-    calmSet(L("Фокус"), [0: 0.45, 4: 0.6, 7: 0.45], 16),
-    calmSet(L("Открытый космос"), [13: 0.75, 15: 0.4, 16: 0.45, 18: 0.3], 6),
-    calmSet(L("Орбитальная станция"), [14: 0.6, 13: 0.4, 16: 0.25, 17: 0.25], 10),
-    calmSet(L("Туманность"), [13: 0.5, 19: 0.6, 16: 0.55, 5: 0.35], 6),
-    calmSet(L("Гроза за окном"), [0: 0.7, 8: 0.75, 2: 0.25], 2.5),
-    calmSet(L("Летняя ночь"), [11: 0.55, 10: 0.4, 9: 0.45], 6),
-    calmSet(L("Ночной берег"), [1: 0.7, 2: 0.25, 20: 0.25], 2.5),
-    calmSet(L("Храм"), [19: 0.55, 6: 0.65, 12: 0.35], 6),
-    calmSet(L("Ночной экспресс"), [24: 0.7, 0: 0.35, 5: 0.3], 2.5),
-    calmSet(L("Перелёт"), [23: 0.7, 4: 0.2], 16),
+    calmSet(L("Сон"), [13: 0.55, 5: 0.6, 0: 0.35], 2.5),
+    calmSet(L("Медитация"), [5: 0.6, 6: 0.55, 13: 0.4, 1: 0.35], 6),
+    calmSet(L("Отдых"), [5: 0.6, 3: 0.55, 2: 0.35], 10),
+    calmSet(L("Фокус"), [0: 0.45, 13: 0.45, 7: 0.3], 16),
+    calmSet(L("Открытый космос"), [13: 0.75, 18: 0.5, 25: 0.4, 16: 0.35], 6),
+    calmSet(L("Орбитальная станция"), [14: 0.5, 13: 0.55, 18: 0.35], 10),
+    calmSet(L("Туманность"), [13: 0.6, 19: 0.55, 25: 0.45, 5: 0.4], 6),
+    calmSet(L("Гроза за окном"), [0: 0.6, 8: 0.6, 5: 0.35], 2.5),
+    calmSet(L("Летняя ночь"), [11: 0.4, 9: 0.4, 10: 0.3, 5: 0.4], 6),
+    calmSet(L("Ночной берег"), [1: 0.65, 13: 0.4, 5: 0.35], 2.5),
+    calmSet(L("Храм"), [19: 0.6, 6: 0.55, 13: 0.35], 6),
+    calmSet(L("Ночной экспресс"), [24: 0.5, 5: 0.5, 0: 0.25], 2.5),
+    calmSet(L("Перелёт"), [23: 0.45, 13: 0.5, 5: 0.3], 16),
 ]
 let calmBeats: [(hz: Double, name: String)] = [(2.5, L("Сон, 2,5 Гц")), (6, L("Медитация, 6 Гц")), (10, L("Отдых, 10 Гц")), (16, L("Фокус, 16 Гц"))]
 let calmTones: [Double] = [396, 417, 432, 440, 528, 639, 741, 852]
 
+/// Настоящие записи из папки Sounds внутри программы. Читаются, когда звук понадобился, и остаются в памяти.
+enum CalmRecords {
+    static let files = [0: "rain", 1: "sea", 2: "wind", 3: "fire", 8: "thunder", 9: "stream", 10: "leaves", 11: "crickets", 18: "saturn", 25: "ice"]
+    static let folder = Bundle.main.resourceURL?.appendingPathComponent("Sounds")
+    private static var ready: [Int: AVAudioPCMBuffer] = [:]
+    private static let queue = DispatchQueue(label: "calm.records", qos: .userInitiated)
+
+    static func file(_ i: Int, in folder: URL?) -> URL? {
+        guard let name = files[i], let f = folder?.appendingPathComponent(name + ".m4a"), FileManager.default.fileExists(atPath: f.path) else { return nil }
+        return f
+    }
+    static func load(_ i: Int, in folder: URL?, _ done: @escaping (AVAudioPCMBuffer?) -> Void) {
+        queue.async {
+            if ready[i] == nil, let url = file(i, in: folder), let f = try? AVAudioFile(forReading: url, commonFormat: .pcmFormatInt16, interleaved: true),
+               f.processingFormat.sampleRate == 48000, f.processingFormat.channelCount == 2,
+               let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)), (try? f.read(into: b)) != nil { ready[i] = b }
+            let b = ready[i]
+            DispatchQueue.main.async { done(b) }
+        }
+    }
+}
+
 /// Генератор звука из calm.c.
 final class CalmSource {
     let calm = calm_new(UInt32.random(in: 1...UInt32.max))!
+    private var mix: CalmMix?
+    /// Записи, которые уже просили, и те, что ещё читаются с диска.
+    private var asked: Set<Int> = [], waiting: Set<Int> = []
+    private let folder: URL?
+    init(records: URL? = CalmRecords.folder) { folder = records }
     deinit { calm_free(calm) }
+
+    private func ask(_ i: Int) {
+        guard asked.insert(i).inserted, CalmRecords.file(i, in: folder) != nil else { return }
+        waiting.insert(i)
+        CalmRecords.load(i, in: folder) { [weak self] b in
+            guard let self else { return }
+            waiting.remove(i)
+            if let b, let p = b.int16ChannelData { calm_record(calm, Int32(i), p[0], Int32(b.frameLength)) }
+            set(mix)
+        }
+    }
 
     /// `nil` плавно выключает.
     func set(_ mix: CalmMix?) {
-        for i in 0..<Int(CALM_COUNT) { calm_volume(calm, Int32(i), Float(mix?.volumes[i] ?? 0)) }
+        self.mix = mix
+        for i in 0..<Int(CALM_COUNT) {
+            let v = mix?.volumes[i] ?? 0
+            if v > 0 { ask(i) }
+            // пока запись читается, звук молчит, а не подменяется рассчитанным
+            calm_volume(calm, Int32(i), waiting.contains(i) ? 0 : Float(v))
+        }
         guard let mix else { return }
         calm_master(calm, Float(mix.volume))
         calm_beat(calm, Float(mix.beat))
@@ -132,7 +177,7 @@ final class CalmWindow: SideWindow {
     /// От двух до четырёх звуков, которые хорошо ложатся вместе: основа и что-нибудь сверху.
     static func surprise() -> [Double] {
         var v = [Double](repeating: 0, count: calmNames.count)
-        let base = [0, 1, 4, 9, 13, 14, 15, 24], top = [2, 5, 6, 8, 10, 11, 12, 16, 18, 19, 20]
+        let base = [0, 1, 4, 9, 13, 14, 15, 24], top = [2, 5, 6, 8, 10, 11, 12, 16, 18, 19, 20, 25]
         v[base.randomElement()!] = .random(in: 0.5...0.75)
         for i in top.shuffled().prefix(.random(in: 1...3)) { v[i] = .random(in: 0.25...0.55) }
         return v
@@ -203,6 +248,7 @@ final class CalmWindow: SideWindow {
         }], left: 160)
         p.add(Push.make(L("Вернуть обычный характер")) { [unowned self] in change(again: true) { $0.shape = calmShape } })
         p.note(L("Ритм слышен только в наушниках: левому и правому уху достаются чуть разные тоны. Таймер сна в меню «…» выключает и эти звуки."))
+        p.note(L("Для сна лучше негромко и с таймером: шум на всю ночь не нужен."))
         let v = scrolling(p, insets: NSEdgeInsets(top: 8, left: 20, bottom: 18, right: 20))
         v.frame = NSRect(x: 0, y: 34, width: root.bounds.width, height: root.bounds.height - 34)
         v.autoresizingMask = [.width, .height]

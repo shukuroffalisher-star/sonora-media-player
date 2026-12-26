@@ -40,6 +40,7 @@ int wmain(int n, wchar_t **a) {
     CHECK(isPhotoFile(L"a.JPG") && !isPhotoFile(L"a.mp4") && isPhotoFile(L"b.heic"));
     // фоновые звуки: каждый слышен, без перегрузки
     for (int k = 0; k < CALM_COUNT; k++) {
+        if (k == CALM_ICE) continue; // без записи молчит
         Calm *c = calm_new(7);
         calm_volume(c, k, 1);
         float b[2 * 960], top = 0;

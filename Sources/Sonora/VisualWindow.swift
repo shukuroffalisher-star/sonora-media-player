@@ -225,6 +225,7 @@ final class VisualWindow: NSObject, NSWindowDelegate {
                     return
                 }
                 self.failed = false
+                self.picture.renew(again ? 0.3 : 1.2)
                 self.size = shape.size
                 self.turn = shape.turn
                 self.start(deck, media.duration > 1 ? from.truncatingRemainder(dividingBy: media.duration) : 0)
@@ -463,7 +464,7 @@ private final class BarsView: Canvas {
         add(L("Все сцены"), L("Видео, фотографии, заставки Apple и своё видео")) { o.toggleGallery() }
         if let by = o.caption { p.text(by, P(12, r.minY - 14), p.regular(11), NSColor(white: 1, alpha: 0.75), max: bounds.width - 24) }
         if o.isAlbum { add(L("Следующий снимок"), L("Снимки меняются и сами")) { o.step(photo: 1) } }
-        add(L("Фоновые звуки"), L("Дождь, прибой, космос и тихая музыка: 25 звуков (⌘6)")) { [unowned self] in player.ui.calm.toggle() }
+        add(L("Фоновые звуки"), L("Дождь, прибой, космос и тихая музыка: 26 звуков (⌘6)")) { [unowned self] in player.ui.calm.toggle() }
         if let own = s.scenes.firstIndex(of: s.ambient) {
             add(L("Убрать"), L("Убрать эту сцену из списка. Файл останется")) { [unowned self] in
                 player.state.settings.scenes.remove(at: own)
@@ -599,7 +600,7 @@ final class GalleryView: Canvas {
         if tab == .video { loadOwn() } else { loadApple() }
         var y: CGFloat = 2
         if heading {
-            let sounds = pill(p, right: P(w - 2, 14), nil, player.calming ? L("Фоновые звуки играют") : L("Фоновые звуки"), L("Дождь, прибой, космос и тихая музыка: 25 звуков (⌘6)"), lit: true, height: 24) { [unowned self] in player.ui.calm.toggle() }
+            let sounds = pill(p, right: P(w - 2, 14), nil, player.calming ? L("Фоновые звуки играют") : L("Фоновые звуки"), L("Дождь, прибой, космос и тихая музыка: 26 звуков (⌘6)"), lit: true, height: 24) { [unowned self] in player.ui.calm.toggle() }
             p.text(L("Время расслабиться или сосредоточиться"), P(0, 12), p.bold(17), l.text, max: sounds.minX - 12)
             p.text(L("Выберите картину, включите свою музыку или фоновые звуки и разверните на весь экран."), P(0, 34), p.regular(12), l.dim, max: w)
             y = 56

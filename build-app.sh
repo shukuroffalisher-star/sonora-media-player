@@ -16,6 +16,10 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "assets/Sonora Theme.m4a" assets/Sonora.icns vendor/ffmpeg/Licenses.txt CHANGELOG.md "$APP/Contents/Resources/"
 cp -R Languages "$APP/Contents/Resources/Languages"
+mkdir -p "$APP/Contents/Resources/Sounds"
+cp Sounds/*.m4a "$APP/Contents/Resources/Sounds/"
+printf '\n\n' >> "$APP/Contents/Resources/Licenses.txt"
+cat Sounds/SOUNDS.txt >> "$APP/Contents/Resources/Licenses.txt"
 LANGS="<string>ru</string>"
 for f in Languages/*.json; do
     [ -f "$f" ] || continue

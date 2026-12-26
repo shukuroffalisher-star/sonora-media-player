@@ -1,4 +1,4 @@
-// Фоновые звуки Ambient mode. Считаются на ходу, поэтому не повторяются и не щёлкают на стыке.
+// Фоновые звуки Ambient mode. Музыка и шумы считаются на ходу, природе можно дать настоящую запись.
 // Обычный C без системных вызовов: подойдёт и для Windows.
 #pragma once
 #include <stdbool.h>
@@ -10,7 +10,7 @@ enum {
     CALM_RAIN, CALM_SEA, CALM_WIND, CALM_FIRE, CALM_NOISE, CALM_MUSIC, CALM_BOWL, CALM_BEAT,
     CALM_THUNDER, CALM_STREAM, CALM_LEAVES, CALM_CRICKETS, CALM_CAVE,
     CALM_SPACE, CALM_SHIP, CALM_SOLAR, CALM_STARDUST, CALM_PULSAR, CALM_SIGNALS,
-    CALM_CHOIR, CALM_CHIMES, CALM_WHITE, CALM_FAN, CALM_PLANE, CALM_TRAIN,
+    CALM_CHOIR, CALM_CHIMES, CALM_WHITE, CALM_FAN, CALM_PLANE, CALM_TRAIN, CALM_ICE,
     CALM_COUNT
 };
 typedef struct Calm Calm;
@@ -27,6 +27,9 @@ void calm_tone(Calm *c, float hz);
 /// Всё от 0 до 1, посередине обычное звучание. Яркость: глуше или звонче. Простор: сколько эха.
 /// Темп: как часто что-то происходит. Дыхание: насколько громкость звуков сама плавает.
 void calm_shape(Calm *c, float bright, float space, float pace, float drift);
+/// Настоящая запись вместо рассчитанного звука: стерео 48 кГц вперемежку, `frames` кадров, от 10 секунд.
+/// Крутится по кругу, конец сам перетекает в начало. Память должна жить дольше, чем `c`.
+void calm_record(Calm *c, int sound, const short *pcm, int frames);
 /// Стерео 48 кГц вперемежку. Только из одного потока.
 void calm_render(Calm *c, float *out, int frames);
 

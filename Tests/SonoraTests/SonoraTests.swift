@@ -1,3 +1,4 @@
+import AVFoundation
 import AppKit
 import CSonora
 import Testing
@@ -211,6 +212,7 @@ private let home: URL = {
         for i in calmNames.indices {
             mix.volumes = calmNames.indices.map { $0 == i ? 1 : 0 }
             source.set(mix)
+            if i == Int(CALM_ICE) { continue } // без записи молчит
             // капли и колокольчики звучат не каждую секунду
             #expect((0..<8).contains { _ in loud(1) > 0.01 }, "\(calmNames[i])")
         }
@@ -220,6 +222,40 @@ private let home: URL = {
         #expect(loud(4) > 0.1)
         source.set(nil)
         #expect(loud(6) < 0.0005)
+    }
+    /// Записи из папки Sounds: все на месте, слышны и крутятся по кругу без щелчка.
+    @Test @MainActor func calmRecords() async throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sounds")
+        for (i, name) in CalmRecords.files {
+            let b = try #require(await withCheckedContinuation { c in CalmRecords.load(i, in: folder) { c.resume(returning: $0) } }, "\(name)")
+            #expect(b.frameLength > 48000 * 50, "\(name)")
+        }
+        // весь путь: попросили лёд, файл прочитался, звук пошёл
+        let source = CalmSource(records: folder)
+        var mix = CalmMix(), heard: Float = 0, second = [Float](repeating: 0, count: 2 * 48000)
+        mix.volumes = calmNames.indices.map { $0 == Int(CALM_ICE) ? 1 : 0 }
+        source.set(mix)
+        calm_render(source.calm, &second, 48000)
+        #expect(second.allSatisfy { abs($0) < 1e-6 })
+        try await Task.sleep(for: .milliseconds(300))
+        for _ in 0..<20 { calm_render(source.calm, &second, 48000); heard = max(heard, second.map(abs).max()!) }
+        #expect(heard > 0.02 && heard <= 1)
+        // настоящий круг: 12 секунд ровного тона, по 8 секунд между швами
+        let c = calm_new(5)!, frames = 12 * 48000
+        defer { calm_free(c) }
+        let tone = (0..<2 * frames).map { Int16(9000 * sin(Double($0 / 2) * 2 * .pi * 200 / 48000)) }
+        var x = [Float](repeating: 0, count: 2 * 48000), step: Float = 0, top: Float = 0
+        tone.withUnsafeBufferPointer { p in
+            calm_record(c, Int32(CALM_ICE), p.baseAddress, Int32(frames))
+            calm_volume(c, Int32(CALM_ICE), 1)
+            calm_shape(c, 0.5, 0, 0.5, 0)
+            var last: Float = 0
+            for _ in 0..<30 {
+                calm_render(c, &x, 48000)
+                for f in 0..<48000 { step = max(step, abs(x[2 * f] - last)); last = x[2 * f]; top = max(top, abs(last)) }
+            }
+        }
+        #expect(top > 0.05 && step < top * 0.05, "шаг \(step), пик \(top)")
     }
     @Test func clickNeverHidesSpectrum() {
         var s = Spectrum.blocks
@@ -482,5 +518,62 @@ private let home: URL = {
         #expect(ui.list.panel.docked && ui.list.window.frame == there() && ui.list.window.parent === ui.main)
         ui.main.setFrameOrigin(NSPoint(x: corner.minX + 320, y: corner.minY + 450))
         #expect(ui.list.window.frame == there())
+    }
+}
+
+/// Новая сцена не должна ждать, пока часы дойдут до кадров прежней.
+@Suite struct SceneChange {
+    @Test @MainActor func nextFilmDoesNotWaitForTheOldOne() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("sonora-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("film.mp4").path
+        try await film(file, seconds: 8)
+        let view = PictureView(frame: NSRect(x: 0, y: 0, width: 320, height: 180))
+        let window = NSWindow(contentRect: NSRect(x: -4000, y: 0, width: 320, height: 180), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        window.orderFront(nil)
+        defer { window.close() }
+        func run(_ file: String, _ at: Double, _ wait: Double) async throws -> Double {
+            let media = Media(file)
+            try media.open(hardware: true)
+            let d = try Deck(media, at: at, looped: true), zero = now() + 0.15
+            d.clock = { let t = now() - zero; return t < 0 ? (at, 0) : (at + t, 1) }
+            view.renew(0.2)
+            d.show(on: view.video)
+            try await Task.sleep(for: .seconds(wait))
+            var got = -1.0
+            // яркость кадра говорит, какой он по счёту: верим экрану, а не очереди
+            if #available(macOS 14.4, *), let b = view.video.sampleBufferRenderer.displayedPixelBuffer() {
+                CVPixelBufferLockBaseAddress(b, .readOnly)
+                got = Double((CVPixelBufferGetBaseAddressOfPlane(b, 0) ?? CVPixelBufferGetBaseAddress(b)!).load(as: UInt8.self))
+                CVPixelBufferUnlockBaseAddress(b, .readOnly)
+            } else { got = d.latest * 30 }
+            d.show(on: nil)
+            d.stop()
+            return got
+        }
+        #expect(try await run(file, 5, 1) > 160)
+        #expect((30...120).contains(try await run(file, 0, 2)))
+    }
+    private func film(_ path: String, seconds: Int) async throws {
+        let w = try AVAssetWriter(outputURL: URL(fileURLWithPath: path), fileType: .mp4)
+        let i = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 320, AVVideoHeightKey: 180])
+        let a = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: i, sourcePixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: 320, kCVPixelBufferHeightKey as String: 180])
+        w.add(i)
+        #expect(w.startWriting())
+        w.startSession(atSourceTime: .zero)
+        for n in 0..<seconds * 30 {
+            while !i.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(2)) }
+            var b: CVPixelBuffer?
+            CVPixelBufferPoolCreatePixelBuffer(nil, a.pixelBufferPool!, &b)
+            CVPixelBufferLockBaseAddress(b!, [])
+            memset(CVPixelBufferGetBaseAddress(b!), Int32(n), CVPixelBufferGetDataSize(b!))
+            CVPixelBufferUnlockBaseAddress(b!, [])
+            a.append(b!, withPresentationTime: CMTime(value: CMTimeValue(n), timescale: 30))
+        }
+        i.markAsFinished()
+        await w.finishWriting()
     }
 }

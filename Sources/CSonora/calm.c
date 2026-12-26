@@ -9,7 +9,9 @@
 #define POPS 16
 #define NOTES 6
 #define PARTS 4
-#define COMBS 4
+#define LINES 8
+#define ROOM 8192
+#define MEET 192000 // четыре секунды конец записи перетекает в начало
 
 typedef struct { float b[7]; } Pink;
 typedef struct { float low, band; } Svf;                    // резонансный фильтр
@@ -17,6 +19,7 @@ typedef struct { float phase, step, level, fall, left, right; } Drop;
 typedef struct { float level, fall, left, right; Svf f; float cut; } Pop;
 typedef struct { float at, length, hz, pan, a, b, c; } Note;
 typedef struct { float phase, gone, length, size, far; } Wave;
+typedef struct { float v, mid, goal, left; } Wander;        // плавно бродит между случайными точками
 
 struct Calm {
     // что попросили; пишет другой поток
@@ -61,10 +64,14 @@ struct Calm {
     float whiteLow[2], fanLow[2], fanPhase, fanHum, planeLow[2], planeDeep[2], planeHum[2];
     float trainAt, trainLow[2], trainHit, trainBody[2];
     float wantShape[4], bright, space, pace, drift, breath[CALM_COUNT], bit[2];
-    float comb[2][COMBS][2048], damp[2][COMBS];
-    int combAt[2][COMBS];
-    float pass[2][2][640];
-    int passAt[2][2];
+    // живое движение: у каждого призвука своя громкость, место и чуть гуляющая высота
+    Wander padLoud[8], padPan[8], padTune[8], windLoud[3], windCut[3], tone_[NOTES], voiceTune[4][3], vowelAt, hullLoud[4];
+    float padPhase[8][2], chordAt, chord, chordTo, hullPhase[4], airLow[2][2], callPhase[3][3], dustPhase[14];
+    // зал
+    float line[LINES][ROOM], dampLine[LINES], roomPhase[LINES], pass[2][4][1024], lowCut[2], softLow[2];
+    int lineAt, passAt;
+    // настоящие записи
+    struct { const short *pcm; int frames, at; } record[CALM_COUNT];
 };
 
 static float get(const float *p) { float v; __atomic_load(p, &v, __ATOMIC_RELAXED); return v; }
@@ -109,6 +116,18 @@ static float octave(float hz, float from) {
     return hz;
 }
 
+/// Случайная прогулка от `a` до `b`: новая цель примерно раз в `seconds`, без рывков.
+static float wander(Calm *c, Wander *w, float seconds, float a, float b) {
+    if (w->left <= 0) {
+        if (w->goal == 0 && w->v == 0) w->v = w->mid = between(c, 0.3f, 0.7f);
+        w->goal = between(c, 0.001f, 1), w->left = seconds * RATE * between(c, 0.6f, 1.4f);
+    }
+    w->left -= 1;
+    float k = 4 / (seconds * RATE);
+    w->mid += (w->goal - w->mid) * k, w->v += (w->mid - w->v) * k;
+    return a + (b - a) * w->v;
+}
+
 Calm *calm_new(unsigned seed) {
     Calm *c = (Calm *)calloc(1, sizeof(Calm));
     if (!c) return NULL;
@@ -125,13 +144,13 @@ Calm *calm_new(unsigned seed) {
     c->flicker = c->flickerGoal = 0.7f;
     for (int i = 0; i < 4; i++) c->wantShape[i] = 0.5f;
     c->wantShape[3] = 0;
-    c->bright = c->space = c->pace = 0.5f;
+    c->bright = c->space = c->pace = 0.5f, c->chord = c->chordTo = 1, c->chordAt = 28;
     c->thunderWait = 2, c->caveWait = 0.3f, c->chimeWait = 0.3f, c->leaf = c->leafGoal = 0.5f;
     for (int i = 0; i < CALM_COUNT; i++) c->breath[i] = unit(c);
     for (int i = 0; i < 3; i++) c->deepSweep[i] = unit(c), c->solarSweep[i] = unit(c), c->call[i].gone = -(float)i * 4, c->call[i].length = 0;
     for (int i = 0; i < 4; i++) {
-        c->cricket[i].hz = between(c, 3600, 4700), c->cricket[i].rate = between(c, 24, 34), c->cricket[i].pan = (i + 0.5f) / 4, c->cricket[i].wait = i * 0.7f;
-        c->voice[i].at = -(float)i * 3;
+        c->cricket[i].hz = between(c, 2700, 3500), c->cricket[i].rate = between(c, 24, 34), c->cricket[i].pan = (i + 0.5f) / 4, c->cricket[i].wait = i * 0.7f;
+        c->voice[i].at = -(float)i * 2.5f;
     }
     return c;
 }
@@ -142,6 +161,12 @@ void calm_shape(Calm *c, float bright, float space, float pace, float drift) {
     float v[4] = {bright, space, pace, drift};
     for (int i = 0; i < 4; i++) put(&c->wantShape[i], hold(v[i], 0, 1));
 }
+void calm_record(Calm *c, int i, const short *pcm, int frames) {
+    if (i < 0 || i >= CALM_COUNT || !pcm || frames < 10 * (int)RATE || __atomic_load_n(&c->record[i].pcm, __ATOMIC_ACQUIRE)) return;
+    c->record[i].frames = frames;
+    c->record[i].at = (int)((unsigned)rand() % (unsigned)(frames - MEET)); // каждый раз с другого места
+    __atomic_store_n(&c->record[i].pcm, pcm, __ATOMIC_RELEASE);
+}
 void calm_beat(Calm *c, float hz) { put(&c->wantBeat, hold(hz, 0.5f, 40)); }
 void calm_tone(Calm *c, float hz) { put(&c->wantTone, hold(hz, 60, 2000)); }
 
@@ -150,7 +175,7 @@ static float often(Calm *c, float perSecond) { return perSecond * powf(9, c->pac
 static float rest(Calm *c, float a, float b) { return between(c, a, b) * powf(9, 0.5f - c->pace); }
 
 static void rain(Calm *c, float g, float *l, float *r) {
-    static const float kHigh = 0.0512f, kLow = 0.5441f, kBody = 0.0259f; // 400, 6000 и 200 Гц
+    static const float kHigh = 0.0259f, kLow = 0.2700f, kBody = 0.0259f; // 200, 2400 и 200 Гц
     float x[2];
     c->rainSlow += (c->rainGoal - c->rainSlow) * 0.000008f;
     if (unit(c) < 0.000005f) c->rainGoal = between(c, 0.75f, 1.2f);
@@ -164,7 +189,7 @@ static void rain(Calm *c, float g, float *l, float *r) {
     // отдельные капли ближе к слушателю
     if (unit(c) < 70 / RATE * c->rainSlow) for (int i = 0; i < DROPS; i++) if (c->drops[i].level < 0.0001f) {
         float pan = unit(c), loud = unit(c);
-        c->drops[i] = (Drop){0, between(c, 900, 4200) / RATE, 0.015f + loud * loud * loud * 0.10f, expf(-1 / (between(c, 0.0015f, 0.007f) * RATE)), sqrtf(1 - pan), sqrtf(pan)};
+        c->drops[i] = (Drop){0, between(c, 500, 2100) / RATE, 0.006f + loud * loud * loud * 0.045f, expf(-1 / (between(c, 0.003f, 0.011f) * RATE)), sqrtf(1 - pan), sqrtf(pan)};
         break;
     }
     for (int i = 0; i < DROPS; i++) {
@@ -183,11 +208,11 @@ static void sea(Calm *c, float g, float *l, float *r) {
     for (int i = 0; i < 2; i++) {
         Wave *w = &c->waves[i];
         w->gone += 1 / RATE;
-        if (w->gone > w->length) *w = (Wave){0, -between(c, 0, 1.5f), between(c, 8, 13), between(c, 0.6f, 1), between(c, 0.3f, 0.7f)};
+        if (w->gone > w->length) *w = (Wave){0, -between(c, 0, 1.5f), between(c, 11, 18), between(c, 0.6f, 1), between(c, 0.3f, 0.7f)};
         float t = hold(w->gone / w->length, 0, 1), e;
         // накатывает быстрее, чем уходит
         if (t < 0.35f) { e = t / 0.35f; e = e * e * (3 - 2 * e); } else { e = 1 - (t - 0.35f) / 0.65f; e = e * e; }
-        float k = hold(0.02f + 0.38f * e * e, 0.02f, 0.4f);
+        float k = hold(0.02f + 0.20f * e * e, 0.02f, 0.22f);
         for (int s = 0; s < 2; s++) {
             float n = pink(c, &c->pink[2 + s]);
             c->seaLow[i][s] += (n - c->seaLow[i][s]) * k;
@@ -230,7 +255,7 @@ static void fire(Calm *c, float g, float *l, float *r) {
     }
     if (unit(c) < often(c, c->busy)) for (int i = 0; i < POPS; i++) if (c->pops[i].level < 0.0002f) {
         float pan = between(c, 0.2f, 0.8f), loud = unit(c);
-        Pop p = {0.06f + loud * loud * loud * 0.45f, expf(-1 / (between(c, 0.0008f, 0.009f) * RATE)), sqrtf(1 - pan), sqrtf(pan), {0, 0}, TAU * between(c, 700, 4500) / RATE};
+        Pop p = {0.03f + loud * loud * loud * 0.24f, expf(-1 / (between(c, 0.0008f, 0.009f) * RATE)), sqrtf(1 - pan), sqrtf(pan), {0, 0}, TAU * between(c, 450, 2400) / RATE};
         c->pops[i] = p;
         break;
     }
@@ -257,24 +282,27 @@ static void noise(Calm *c, float g, float *l, float *r) {
 
 /// Долгие ноты одного лада: в любом сочетании звучат мирно.
 static void music(Calm *c, float g, float *l, float *r) {
-    static const float scale[] = {0.5f, 0.75f, 1, 1.125f, 1.25f, 1.5f, 1.6666667f, 2, 2.25f, 2.5f, 3};
+    static const float scale[] = {0.5f, 0.75f, 1, 1.125f, 1.25f, 1.5f, 1.6666667f, 2, 2.25f, 2.5f};
     static const float hum[] = {0.5f, 0.75f, 1};
-    float root = octave(c->tone, 130);
+    float root = octave(c->tone, 110);
     for (int i = 0; i < NOTES; i++) {
         Note *n = &c->notes[i];
         n->at += 1 / RATE;
         if (n->at < 0) continue;
         if (n->at >= n->length) {
-            float k = i < 2 ? hum[roll(c) % 3] : scale[2 + roll(c) % 9];
-            n->hz = root * k, n->length = between(c, 11, 19), n->pan = between(c, 0.25f, 0.75f);
+            float k = i < 2 ? hum[roll(c) % 3] : scale[2 + roll(c) % 8];
+            n->hz = root * k, n->length = between(c, 15, 27), n->pan = between(c, 0.2f, 0.8f);
             n->at = 0;
         }
-        float e = sinf(TAU * 0.5f * n->at / n->length);
+        float e = sinf(TAU * 0.5f * n->at / n->length), low = 1 / (1 + n->hz / 380);
         e *= e;
-        float low = 1 / (1 + n->hz / 500);
-        float a = spin(&n->a, n->hz * 0.9988f), b = spin(&n->b, n->hz * 1.0012f), h = spin(&n->c, n->hz * 2.0007f) * 0.16f * low;
-        *l += (a * 0.8f + b * 0.3f + h) * e * low * (1 - n->pan) * 0.30f * g;
-        *r += (b * 0.8f + a * 0.3f + h) * e * low * n->pan * 0.30f * g;
+        // две струны чуть расходятся и сходятся, призвуки слышны только на вершине ноты
+        float tune = n->hz * wander(c, &c->tone_[i], 2.5f, 0.9975f, 1.0025f);
+        float a = spin(&n->a, tune), b = spin(&n->b, n->hz * 2 - tune);
+        a += e * low * (0.30f * sinf(TAU * 2 * n->a) + 0.10f * sinf(TAU * 3 * n->a));
+        b += e * low * (0.30f * sinf(TAU * 2 * n->b) + 0.10f * sinf(TAU * 3 * n->b));
+        *l += (a * 0.8f + b * 0.3f) * e * low * (1 - n->pan) * 0.34f * g;
+        *r += (b * 0.8f + a * 0.3f) * e * low * n->pan * 0.34f * g;
     }
 }
 
@@ -355,9 +383,9 @@ static void leaves(Calm *c, float g, float *l, float *r) {
     c->leaf += (c->leafGoal - c->leaf) * 0.00002f;
     for (int s = 0; s < 2; s++) {
         float n = pink(c, &c->more[2 + s]);
-        c->leafHigh[s] += (n - c->leafHigh[s]) * 0.16f;
-        c->leafLow[s] += (n - c->leafHigh[s] - c->leafLow[s]) * (0.25f + 0.3f * c->leaf);
-        float x = c->leafLow[s] * (0.12f + 1.25f * c->leaf * c->leaf) * g * 1.5f;
+        c->leafHigh[s] += (n - c->leafHigh[s]) * 0.05f;
+        c->leafLow[s] += (n - c->leafHigh[s] - c->leafLow[s]) * (0.12f + 0.13f * c->leaf);
+        float x = c->leafLow[s] * (0.25f + 0.9f * c->leaf * c->leaf) * g * 1.5f;
         if (s) *r += x; else *l += x;
     }
 }
@@ -395,81 +423,94 @@ static void cave(Calm *c, float g, float *l, float *r) {
 
 /// Огромный низкий гул, в котором медленно открываются и закрываются обертоны.
 static void space(Calm *c, float g, float *l, float *r) {
-    static const float part[3] = {1, 1.5f, 3}, speed[3] = {0.021f, 0.034f, 0.055f};
-    float root = octave(c->tone, 45), n[2] = {pink(c, &c->more[4]), pink(c, &c->more[5])}, x[2] = {0, 0};
-    for (int i = 0; i < 3; i++) {
-        float e = 0.55f + 0.45f * spin(&c->deepSweep[i], speed[i]);
-        float a = spin(&c->hum[i * 2], root * part[i] * 0.997f), b = spin(&c->hum[i * 2 + 1], root * part[i] * 1.003f);
-        float k = TAU * root * part[i] * (2 + 5 * e) / RATE;
-        x[0] += a * e * 0.16f + band(&c->deep[0][i], n[0], k, 0.12f) * e * 0.20f;
-        x[1] += b * e * 0.16f + band(&c->deep[1][i], n[1], k, 0.12f) * e * 0.20f;
+    static const float part[8] = {1, 1.5f, 2, 3, 4, 5, 6, 8}, size[8] = {0.72f, 0.58f, 0.62f, 0.50f, 0.42f, 0.26f, 0.21f, 0.12f};
+    // раз в полминуты вся громада медленно переходит на соседний лад
+    static const float move[] = {1, 0.75f, 0.8888889f, 1, 1.125f, 0.8333333f};
+    c->chordAt -= 1 / RATE;
+    if (c->chordAt <= 0) c->chordAt = rest(c, 24, 46), c->chordTo = move[roll(c) % 6];
+    c->chord += (c->chordTo - c->chord) * 0.0000045f;
+    float root = octave(c->tone, 45) * c->chord, x[2] = {0, 0};
+    for (int i = 0; i < 8; i++) {
+        float e = wander(c, &c->padLoud[i], 7 + i, 0, 1), pan = wander(c, &c->padPan[i], 11, 0.1f, 0.9f), d = wander(c, &c->padTune[i], 5, 0.0008f, 0.0032f);
+        e = (i < 3 ? 0.35f + 0.65f * e : e * e * 1.4f) * size[i];
+        float a = spin(&c->padPhase[i][0], root * part[i] * (1 - d)), b = spin(&c->padPhase[i][1], root * part[i] * (1 + d));
+        x[0] += (a * (1 - pan) + b * 0.35f) * e, x[1] += (b * pan + a * 0.35f) * e;
+    }
+    // далёкое дыхание вместо свиста
+    float air = wander(c, &c->hullLoud[3], 9, 0.1f, 1);
+    for (int s = 0; s < 2; s++) {
+        c->airLow[s][0] += (pink(c, &c->more[4 + s]) - c->airLow[s][0]) * 0.022f;
+        c->airLow[s][1] += (c->airLow[s][0] - c->airLow[s][1]) * 0.022f;
+        x[s] = x[s] * 0.20f + c->airLow[s][1] * air * 0.7f;
     }
     *l += x[0] * g, *r += x[1] * g;
 }
 /// Ровный гул двигателей за переборкой.
 static void ship(Calm *c, float g, float *l, float *r) {
-    float slow = spin(&c->shipSlow, 0.07f), root = 52 + slow * 0.4f, h = sinf(TAU * c->pulseTone[1]);
-    c->pulseTone[1] += root / RATE;
-    if (c->pulseTone[1] >= 1) c->pulseTone[1] -= 1;
-    float two = sinf(TAU * c->pulseTone[1] * 2) * 0.45f, three = sinf(TAU * c->pulseTone[1] * 3) * 0.18f;
+    static const float hz[3] = {48, 72.3f, 96.7f}, size[3] = {0.15f, 0.08f, 0.05f};
+    float h = 0;
+    for (int i = 0; i < 3; i++) h += spin(&c->hullPhase[i], hz[i] * wander(c, &c->hullLoud[i], 6 + i * 2, 0.994f, 1.006f)) * size[i] * (0.5f + c->hullLoud[(i + 1) % 3].v);
+    float slow = 1 + 0.25f * spin(&c->shipSlow, 0.05f);
     for (int s = 0; s < 2; s++) {
-        c->shipLow[s] += (pink(c, &c->more[6 + s]) - c->shipLow[s]) * 0.028f;
-        float x = ((h + two + three) * 0.13f + c->shipLow[s] * 1.5f * (1 + 0.2f * slow)) * g;
+        c->shipLow[s] += (pink(c, &c->more[6 + s]) - c->shipLow[s]) * 0.02f;
+        float x = (h + c->shipLow[s] * 1.3f * slow) * g;
         if (s) *r += x; else *l += x;
     }
 }
 /// Солнечный ветер: узкие полосы шума плывут вверх и вниз.
 static void solar(Calm *c, float g, float *l, float *r) {
-    static const float speed[3] = {0.031f, 0.047f, 0.023f}, from[3] = {260, 620, 1300};
+    static const float low[3] = {110, 210, 360}, high[3] = {260, 480, 760}, size[3] = {0.5f, 0.36f, 0.2f};
     float x[2] = {0, 0};
     for (int i = 0; i < 3; i++) {
-        float w = spin(&c->solarSweep[i], speed[i]), k = TAU * from[i] * powf(2, w * 0.8f) / RATE, pan = 0.5f + 0.4f * w;
-        float v = band(&c->solar[0][i], pink(c, &c->more[8 + i]), k, 0.05f) * (0.5f - 0.35f * w) * 0.36f;
-        x[0] += v * (1 - pan), x[1] += v * pan;
+        float e = wander(c, &c->windLoud[i], 6 + i * 2, 0.05f, 1), k = TAU * wander(c, &c->windCut[i], 9 + i, low[i], high[i]) / RATE;
+        for (int s = 0; s < 2; s++) x[s] += band(&c->solar[s][i], pink(c, &c->more[8 + i]), k, 0.55f) * e * e * size[i] * 1.6f;
     }
     *l += x[0] * g, *r += x[1] * g;
 }
 static void stardust(Calm *c, float g, float *l, float *r) {
-    static const float scale[] = {4, 4.5f, 5, 6, 6.6666667f, 8, 9, 10, 12};
-    if (unit(c) < often(c, 2.4f)) for (int i = 0; i < 14; i++) if (c->dust[i].goal < 0.0004f) {
-        c->dust[i].hz = octave(c->tone, 130) * scale[roll(c) % 9], c->dust[i].goal = between(c, 0.02f, 0.075f), c->dust[i].pan = unit(c);
-        c->dust[i].fall = expf(-1 / (between(c, 0.5f, 1.8f) * RATE)), c->dust[i].level = 0;
+    static const float scale[] = {1, 1.125f, 1.25f, 1.5f, 1.6666667f, 2, 2.25f, 2.5f, 3};
+    if (unit(c) < often(c, 0.9f)) for (int i = 0; i < 14; i++) if (c->dust[i].goal < 0.0002f) {
+        c->dust[i].hz = octave(c->tone, 215) * scale[roll(c) % 9] * between(c, 0.998f, 1.002f), c->dust[i].goal = between(c, 0.02f, 0.07f), c->dust[i].pan = unit(c);
+        c->dust[i].fall = expf(-1 / (between(c, 1.2f, 3.2f) * RATE)), c->dust[i].level = 0;
         break;
     }
     for (int i = 0; i < 14; i++) {
-        if (c->dust[i].goal < 0.0004f) continue;
+        if (c->dust[i].goal < 0.0002f) continue;
         c->dust[i].goal *= c->dust[i].fall;
-        c->dust[i].level += (c->dust[i].goal - c->dust[i].level) * 0.0012f;
-        float v = spin(&c->dust[i].phase, c->dust[i].hz) * c->dust[i].level * g;
+        c->dust[i].level += (c->dust[i].goal - c->dust[i].level) * 0.0003f; // без удара: нота проступает
+        float v = spin(&c->dust[i].phase, c->dust[i].hz), t = c->dust[i].level;
+        v = (v + spin(&c->dustPhase[i], c->dust[i].hz * 2.003f) * 5 * t) * t * g;
         *l += v * (1 - c->dust[i].pan), *r += v * c->dust[i].pan;
     }
 }
 /// Мягкие удары далёкой звезды.
 static void pulsar(Calm *c, float g, float *l, float *r) {
-    c->pulse += 0.72f * powf(3, c->pace - 0.5f) / RATE;
+    c->pulse += 0.26f * powf(3, c->pace - 0.5f) / RATE;
     if (c->pulse >= 1) c->pulse -= 1;
-    float t = c->pulse, e = t < 0.06f ? t / 0.06f : expf(-(t - 0.06f) * 7);
-    e = e * e * (3 - 2 * e);
-    float v = spin(&c->pulseTone[0], octave(c->tone, 55)) * 0.30f * e;
+    float t = c->pulse, e = t < 0.16f ? t / 0.16f : 1 - (t - 0.16f) / 0.84f;
+    e = e * e * (3 - 2 * e), e *= t < 0.16f ? 1 : e;
+    float hz = octave(c->tone, 55), v = (spin(&c->pulseTone[0], hz) * 0.30f + spin(&c->pulseTone[1], hz * 2.004f) * 0.10f * e) * e;
     for (int s = 0; s < 2; s++) {
-        c->pulseNoise[s] += (white(c) - c->pulseNoise[s]) * 0.03f;
-        float x = (v + c->pulseNoise[s] * 0.35f * e) * g;
+        c->pulseNoise[s] += (white(c) - c->pulseNoise[s]) * 0.012f;
+        float x = (v + c->pulseNoise[s] * 0.4f * e * e) * g;
         if (s) *r += x; else *l += x;
     }
 }
-/// Похоже на радиоголоса планет: плавные нисходящие свисты.
+/// Далёкие протяжные голоса, вроде песни кита.
 static void signals(Calm *c, float g, float *l, float *r) {
     for (int i = 0; i < 3; i++) {
         c->call[i].gone += 1 / RATE;
         if (c->call[i].gone < 0) continue;
         if (c->call[i].gone >= c->call[i].length) {
-            if (c->call[i].length > 0) { c->call[i].length = 0, c->call[i].gone = -rest(c, 1, 7); continue; }
-            c->call[i].gone = 0, c->call[i].length = between(c, 2.5f, 6), c->call[i].pan = unit(c);
-            c->call[i].hz = between(c, 500, 1500), c->call[i].to = c->call[i].hz * between(c, 0.35f, 0.8f);
+            if (c->call[i].length > 0) { c->call[i].length = 0, c->call[i].gone = -rest(c, 4, 13); continue; }
+            c->call[i].gone = 0, c->call[i].length = between(c, 5, 10), c->call[i].pan = between(c, 0.1f, 0.9f);
+            c->call[i].hz = between(c, 130, 330), c->call[i].to = c->call[i].hz * (roll(c) % 3 ? between(c, 0.6f, 0.9f) : between(c, 1.1f, 1.35f));
         }
-        float t = c->call[i].gone / c->call[i].length, e = sinf(TAU * 0.5f * t);
-        float hz = c->call[i].hz * powf(c->call[i].to / c->call[i].hz, t) * (1 + 0.012f * sinf(TAU * c->call[i].gone * 4.3f));
-        float v = spin(&c->call[i].phase, hz) * e * e * 0.075f * g;
+        float t = c->call[i].gone / c->call[i].length, e = sinf(TAU * 0.5f * t), way = t * t * (3 - 2 * t);
+        e *= e;
+        float hz = c->call[i].hz * powf(c->call[i].to / c->call[i].hz, way) * (1 + 0.006f * e * sinf(TAU * c->call[i].gone * 3.1f));
+        float v = spin(&c->callPhase[i][0], hz) + 0.35f * e * spin(&c->callPhase[i][1], hz * 2) + 0.12f * e * spin(&c->callPhase[i][2], hz * 3.01f);
+        v *= e * 0.075f * g;
         *l += v * (1 - c->call[i].pan), *r += v * c->call[i].pan;
     }
 }
@@ -477,44 +518,45 @@ static void signals(Calm *c, float g, float *l, float *r) {
 // MARK: музыка и шумы
 
 static void choir(Calm *c, float g, float *l, float *r) {
-    static const float scale[] = {1, 1.25f, 1.5f, 2, 2.5f}, form[3] = {520, 900, 2500}, size[3] = {1, 0.6f, 0.16f};
-    float raw[2] = {0, 0}, root = octave(c->tone, 110);
+    // гласная медленно ходит от «у» к «а»
+    static const float scale[] = {1, 1.125f, 1.25f, 1.5f, 1.6666667f, 2}, dark[3] = {330, 700, 2200}, open_[3] = {560, 980, 2400}, size[3] = {1, 0.5f, 0.07f};
+    float raw[2] = {0, 0}, root = octave(c->tone, 110), mouth = wander(c, &c->vowelAt, 8, 0, 1);
     for (int i = 0; i < 4; i++) {
         c->voice[i].at += 1 / RATE;
         if (c->voice[i].at < 0) continue;
-        if (c->voice[i].at >= c->voice[i].length) c->voice[i].at = 0, c->voice[i].length = between(c, 9, 16), c->voice[i].hz = root * scale[roll(c) % 5], c->voice[i].pan = between(c, 0.15f, 0.85f);
-        float e = sinf(TAU * 0.5f * c->voice[i].at / c->voice[i].length), v = 0;
+        if (c->voice[i].at >= c->voice[i].length) c->voice[i].at = 0, c->voice[i].length = between(c, 12, 21), c->voice[i].hz = root * scale[roll(c) % 6], c->voice[i].pan = between(c, 0.1f, 0.9f);
+        float e = sinf(TAU * 0.5f * c->voice[i].at / c->voice[i].length), v[2] = {0, 0};
         for (int k = 0; k < 3; k++) {
-            // три чуть разных голоса с лёгким вибрато
-            float hz = c->voice[i].hz * (1 + (k - 1) * 0.004f + 0.004f * sinf(TAU * c->voice[i].at * (4.6f + 0.4f * k)));
+            // певцы не держат ноту ровно: каждый гуляет сам по себе, вибрато приходит к середине
+            float hz = c->voice[i].hz * wander(c, &c->voiceTune[i][k], 0.9f, 0.993f, 1.007f) * (1 + 0.003f * e * sinf(TAU * c->voice[i].at * (4.4f + 0.5f * k)));
             c->voice[i].phase[k] += hz / RATE;
             if (c->voice[i].phase[k] >= 1) c->voice[i].phase[k] -= 1;
             float w = 0;
-            for (int q = 1; q <= 10 && hz * q < 5000; q++) w += sinf(TAU * c->voice[i].phase[k] * q) / q;
-            v += w;
+            for (int q = 1; q <= 7 && hz * q < 2600; q++) w += sinf(TAU * c->voice[i].phase[k] * q) / ((float)q * sqrtf((float)q));
+            v[0] += w * (k == 1 ? 0.7f : k ? 0.35f : 1), v[1] += w * (k == 1 ? 0.7f : k ? 1 : 0.35f);
         }
-        raw[0] += v * e * e * (1 - c->voice[i].pan), raw[1] += v * e * e * c->voice[i].pan;
+        raw[0] += v[0] * e * e * (1 - c->voice[i].pan), raw[1] += v[1] * e * e * c->voice[i].pan;
     }
     for (int s = 0; s < 2; s++) {
         float x = 0;
-        for (int f = 0; f < 3; f++) x += band(&c->vowel[s][f], raw[s], TAU * form[f] / RATE, 0.16f) * 0.16f * size[f];
+        for (int f = 0; f < 3; f++) x += band(&c->vowel[s][f], raw[s], TAU * (dark[f] + (open_[f] - dark[f]) * mouth) / RATE, 0.3f) * 0.2f * size[f];
         if (s) *r += x * g * 0.36f; else *l += x * g * 0.36f;
     }
 }
 static void chimes(Calm *c, float g, float *l, float *r) {
-    static const float scale[] = {1, 1.125f, 1.25f, 1.5f, 1.6666667f, 2, 2.25f, 2.5f}, part[3] = {1, 2.76f, 5.4f}, size[3] = {1, 0.35f, 0.1f};
+    static const float scale[] = {1, 1.125f, 1.25f, 1.5f, 1.6666667f, 2, 2.25f, 2.5f}, part[3] = {1, 2.76f, 5.4f}, size[3] = {1, 0.2f, 0.03f};
     c->chimeWait -= 1 / RATE;
     if (c->chimeWait <= 0) {
         // порыв задевает несколько трубочек подряд, потом тишина
         c->chimeWind = c->chimeWind > 0 ? c->chimeWind - 1 : (float)(2 + roll(c) % 6);
         c->chimeWait = c->chimeWind > 0 ? between(c, 0.12f, 0.6f) : rest(c, 2.5f, 7);
         int i = (int)(roll(c) % 8);
-        c->chime[i].hz = octave(c->tone, 520) * scale[i], c->chime[i].level = between(c, 0.3f, 1), c->chime[i].pan = (i + 0.5f) / 8;
+        c->chime[i].hz = octave(c->tone, 390) * scale[i], c->chime[i].level = between(c, 0.3f, 1), c->chime[i].pan = (i + 0.5f) / 8;
     }
     for (int i = 0; i < 8; i++) {
         if (c->chime[i].level < 0.0005f) continue;
         c->chime[i].level *= 0.999985f;
-        c->chime[i].heard += (c->chime[i].level - c->chime[i].heard) * 0.01f;
+        c->chime[i].heard += (c->chime[i].level - c->chime[i].heard) * 0.003f;
         float v = 0;
         for (int k = 0; k < 3; k++) v += spin(&c->chime[i].phase[k], c->chime[i].hz * part[k]) * size[k];
         v *= c->chime[i].heard * 0.075f * g;
@@ -523,7 +565,7 @@ static void chimes(Calm *c, float g, float *l, float *r) {
 }
 static void whole(Calm *c, float g, float *l, float *r) {
     for (int s = 0; s < 2; s++) {
-        c->whiteLow[s] += (white(c) - c->whiteLow[s]) * 0.55f;
+        c->whiteLow[s] += (white(c) - c->whiteLow[s]) * 0.30f;
         if (s) *r += c->whiteLow[s] * 0.2f * g; else *l += c->whiteLow[s] * 0.2f * g;
     }
 }
@@ -562,27 +604,53 @@ static void train(Calm *c, float g, float *l, float *r) {
     }
 }
 
-/// Мягкое эхо большого зала для музыки и чаши.
-static float hall(Calm *c, int s, float x) {
-    static const int length[COMBS] = {1687, 1801, 1931, 2039}, all[2] = {556, 341};
-    float sum = 0;
-    for (int i = 0; i < COMBS; i++) {
-        int *at = &c->combAt[s][i];
-        float *cell = &c->comb[s][i][*at], y = *cell;
-        c->damp[s][i] += (y - c->damp[s][i]) * 0.35f;
-        *cell = x + c->damp[s][i] * 0.88f + 1e-20f;
-        if (++*at >= length[i] - s * 23) *at = 0;
-        sum += y;
+/// Без записи молчит: песню льда не рассчитать.
+static void ice(Calm *c, float g, float *l, float *r) { (void)c, (void)g, (void)l, (void)r; }
+
+static bool record(Calm *c, int i, float g, float *l, float *r) {
+    const short *p = __atomic_load_n(&c->record[i].pcm, __ATOMIC_ACQUIRE);
+    if (!p) return false;
+    int at = c->record[i].at, loop = c->record[i].frames - MEET;
+    float a = 1, b = 0;
+    if (at < MEET) a = sinf(TAU * 0.25f * at / MEET), b = cosf(TAU * 0.25f * at / MEET);
+    const short *x = p + 2 * at, *y = p + 2 * (b > 0 ? loop + at : at);
+    g /= 32768;
+    *l += (x[0] * a + y[0] * b) * g, *r += (x[1] * a + y[1] * b) * g;
+    c->record[i].at = at + 1 < loop ? at + 1 : 0;
+    return true;
+}
+
+/// Огромный мягкий зал: восемь длинных дорожек перемешиваются между собой и чуть плывут,
+/// поэтому хвост длится секунд семь, не звенит и не повторяется.
+static void hall(Calm *c, const float in[2], float out[2], float tail) {
+    static const int length[LINES] = {3109, 3467, 3923, 4397, 4931, 5531, 6197, 6947}, all[4] = {211, 337, 521, 787};
+    static const float turn[LINES] = {0.11f, 0.17f, 0.07f, 0.13f, 0.19f, 0.09f, 0.15f, 0.06f};
+    float x[2], heard[LINES], sum = 0;
+    for (int s = 0; s < 2; s++) {
+        x[s] = in[s];
+        for (int i = 0; i < 4; i++) {
+            float *cell = c->pass[s][i], old = cell[(c->passAt - all[i] - s * 23) & 1023], y = old - x[s] * 0.6f;
+            cell[c->passAt] = x[s] + y * 0.6f;
+            x[s] = y;
+        }
     }
-    sum *= 0.25f;
-    for (int i = 0; i < 2; i++) {
-        int *at = &c->passAt[s][i];
-        float *cell = &c->pass[s][i][*at], y = *cell - sum * 0.5f;
-        *cell = sum + y * 0.5f;
-        if (++*at >= all[i] + s * 17) *at = 0;
-        sum = y;
+    c->passAt = (c->passAt + 1) & 1023;
+    for (int i = 0; i < LINES; i++) {
+        float back = length[i] + 9 * spin(&c->roomPhase[i], turn[i]);
+        int whole_ = (int)back;
+        float part = back - whole_, a = c->line[i][(c->lineAt - whole_) & (ROOM - 1)], b = c->line[i][(c->lineAt - whole_ - 1) & (ROOM - 1)];
+        c->dampLine[i] += (a + (b - a) * part - c->dampLine[i]) * 0.34f;
+        // -60 дБ за `tail` секунд
+        heard[i] = c->dampLine[i] * expf(-6.9f * length[i] / (tail * RATE));
+        sum += heard[i];
     }
-    return sum;
+    sum *= 2.0f / LINES;
+    out[0] = out[1] = 0;
+    for (int i = 0; i < LINES; i++) {
+        c->line[i][c->lineAt] = x[i & 1] * 0.5f + heard[i] - sum + 1e-20f;
+        out[i & 1] += heard[i] * (i & 2 ? -0.6f : 0.6f);
+    }
+    c->lineAt = (c->lineAt + 1) & (ROOM - 1);
 }
 
 /// До половины громкости ничего не меняет, дальше мягко прижимает.
@@ -595,15 +663,18 @@ static float soft(float x) {
 
 void calm_render(Calm *c, float *out, int frames) {
     typedef void (*Sound)(Calm *, float, float *, float *);
-    static const Sound sounds[CALM_COUNT] = {rain, sea, wind, fire, noise, music, bowl, beat, thunder, stream, leaves, crickets, cave, space, ship, solar, stardust, pulsar, signals, choir, chimes, whole, fan, plane, train};
+    static const Sound sounds[CALM_COUNT] = {rain, sea, wind, fire, noise, music, bowl, beat, thunder, stream, leaves, crickets, cave, space, ship, solar, stardust, pulsar, signals, choir, chimes, whole, fan, plane, train, ice};
     // сколько каждого уходит в эхо
-    static const float far_[CALM_COUNT] = {[CALM_MUSIC] = 1, [CALM_BOWL] = 1, [CALM_CAVE] = 1, [CALM_SPACE] = 0.6f, [CALM_SOLAR] = 0.7f, [CALM_STARDUST] = 1, [CALM_PULSAR] = 0.5f, [CALM_SIGNALS] = 1, [CALM_CHOIR] = 0.9f, [CALM_CHIMES] = 0.8f, [CALM_CRICKETS] = 0.25f, [CALM_THUNDER] = 0.4f};
-    // поровну на слух
-    static const float even[CALM_COUNT] = {1.2f, 1.0f, 1.3f, 1.9f, 0.55f, 1.0f, 1.0f, 0.55f, 2.0f, 2.2f, 1.7f, 3.5f, 2.8f, 0.7f, 0.4f, 1.2f, 2.2f, 1.3f, 2.0f, 0.55f, 3.5f, 1.2f, 0.7f, 0.9f, 1.4f};
+    static const float far_[CALM_COUNT] = {[CALM_MUSIC] = 1, [CALM_BOWL] = 1, [CALM_CAVE] = 1, [CALM_SPACE] = 0.7f, [CALM_SOLAR] = 0.6f, [CALM_STARDUST] = 1, [CALM_PULSAR] = 0.5f, [CALM_FIRE] = 0.06f, [CALM_SEA] = 0.15f, [CALM_STREAM] = 0.1f, [CALM_LEAVES] = 0.1f, [CALM_SIGNALS] = 1, [CALM_CHOIR] = 0.9f, [CALM_CHIMES] = 0.8f, [CALM_CRICKETS] = 0.25f, [CALM_THUNDER] = 0.4f, [CALM_ICE] = 0.8f};
+    // музыка и космос впереди, шумы шумят вдалеке
+    static const float even[CALM_COUNT] = {0.62f, 0.76f, 0.42f, 1.9f, 0.37f, 1.05f, 1.1f, 0.42f, 2.0f, 0.99f, 0.58f, 2.21f, 3.36f, 1.68f, 0.68f, 1.5f, 2.86f, 0.78f, 2.0f, 0.83f, 2.21f, 0.72f, 0.42f, 0.54f, 0.91f, 0};
+    // записи заранее выровнены по громкости
+    static const float real[CALM_COUNT] = {[CALM_RAIN] = 0.6f, [CALM_SEA] = 0.7f, [CALM_WIND] = 0.56f, [CALM_FIRE] = 1.1f, [CALM_THUNDER] = 0.5f, [CALM_STREAM] = 0.45f, [CALM_LEAVES] = 0.56f, [CALM_CRICKETS] = 0.3f, [CALM_SIGNALS] = 0.47f, [CALM_ICE] = 0.95f};
     float want[CALM_COUNT], master = get(&c->wantMaster), slow = 1 - expf(-1 / (0.25f * RATE));
     float beatTo = get(&c->wantBeat), toneTo = get(&c->wantTone);
-    for (int i = 0; i < CALM_COUNT; i++) want[i] = get(&c->want[i]) * get(&c->want[i]) * even[i];
-    float shape[4];
+    for (int i = 0; i < CALM_COUNT; i++) want[i] = get(&c->want[i]) * get(&c->want[i]) * (__atomic_load_n(&c->record[i].pcm, __ATOMIC_ACQUIRE) ? real[i] : even[i]);
+    float any = 0, shape[4];
+    for (int i = 0; i < CALM_COUNT; i++) any += want[i];
     for (int i = 0; i < 4; i++) shape[i] = get(&c->wantShape[i]);
     // яркость: среднее положение ничего не меняет, влево срез опускается до 700 Гц
     for (int f = 0; f < frames; f++) {
@@ -617,18 +688,23 @@ void calm_render(Calm *c, float *out, int frames) {
             // звуки сами становятся то тише, то громче, каждый в своё время
             float breath = 1 - c->drift * 0.45f * (1 + spin(&c->breath[i], 0.011f + 0.0017f * (i % 7)));
             float x[2] = {0, 0}, k = far_[i];
-            sounds[i](c, c->now[i] * breath, &x[0], &x[1]);
-            for (int s = 0; s < 2; s++) dry[s] += x[s] * (1 - k * 0.25f), wet[s] += x[s] * k;
+            if (!record(c, i, c->now[i] * breath, &x[0], &x[1])) sounds[i](c, c->now[i] * breath, &x[0], &x[1]);
+            for (int s = 0; s < 2; s++) dry[s] += x[s] * (1 - k * 0.45f), wet[s] += x[s] * k;
         }
         c->master += (master - c->master) * slow;
         // половина ползунка: треть секунды эха, край: огромный зал для всего
         float echo = c->space * 1.8f, all = c->space > 0.5f ? (c->space - 0.5f) * 0.7f : 0;
         float dark = c->bright < 0.5f ? 0.09f * powf(10, c->bright * 2.09f) : 1, shine = c->bright > 0.5f ? (c->bright - 0.5f) * 1.6f : 0;
+        float in[2] = {wet[0] + dry[0] * all, wet[1] + dry[1] * all}, far[2];
+        hall(c, in, far, any > 0 ? 7 : 1.6f); // выключили: не гудеть
         for (int s = 0; s < 2; s++) {
-            float v = dry[s] + hall(c, s, wet[s] + dry[s] * all) * echo;
+            float v = dry[s] + far[s] * echo;
             c->bit[s] += (v - c->bit[s]) * (dark < 1 ? dark : 0.35f);
             v = dark < 1 ? c->bit[s] : v + (v - c->bit[s]) * shine;
-            out[2 * f + s] = soft(v * c->master);
+            // самый низ динамику не нужен, самый верх не нужен уху перед сном
+            c->lowCut[s] += (v - c->lowCut[s]) * 0.0033f;
+            c->softLow[s] += (v - c->lowCut[s] - c->softLow[s]) * (0.55f + 0.4f * hold(c->bright * 2 - 1, 0, 1));
+            out[2 * f + s] = soft(c->softLow[s] * c->master);
         }
     }
 }
