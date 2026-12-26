@@ -54,6 +54,9 @@ int wmain(int n, wchar_t **a) {
     CHECK(*std::max_element(x.begin(), x.end()) > 0.25f);
 
     if (n > 1) {
+        SYSTEM_INFO si;
+        GetSystemInfo(&si);
+        printf("Процессоров %lu\n", si.dwNumberOfProcessors);
         wstring dir = wstring(a[1]) + L"\\";
         CHECK(sha256(dir + L"нет такого") == "");
         for (const wchar_t *name : {L"h264.mp4", L"hevc.mkv", L"av1.mkv", L"vp9.webm", L"mpeg4.avi", L"тема.m4a", L"tone.mp3", L"tone.flac", L"tone.opus", L"tone.wma"}) {
@@ -71,7 +74,17 @@ int wmain(int n, wchar_t **a) {
             if (vid) CHECK(wait(d, [&] { return d.picture() != nullptr; }, 4));
             d.seek(d.duration * 0.6);
             CHECK(wait(d, [&] { return d.position() > d.duration * 0.6 + 0.2; }, 6));
-            if (vid) CHECK(wait(d, [&] { auto q = d.picture(); return q && fabs(q->t - d.position()) < 0.3; }, 4));
+            if (vid) { // после перемотки картинка догоняет звук
+                string trace;
+                double told = 0, t0 = now();
+                bool ok = wait(d, [&] {
+                    auto q = d.picture();
+                    if (now() - told > 0.25) { told = now(); char b[80]; snprintf(b, 80, " %.2f:%.2f/%.2f", now() - t0, q ? q->t : -1, d.position()); trace += b; }
+                    return q && fabs(q->t - d.position()) < 0.3;
+                }, 4);
+                CHECK(ok);
+                printf("после перемотки%s, показано %d, потеряно %d\n", trace.c_str(), d.shown(), d.dropped());
+            }
             d.play(false);
             Sleep(60);
             double still = d.position();
