@@ -553,7 +553,7 @@ void Player::tick() {
     }
     if (sleepAt > 0 && t > sleepAt) { sleepAt = 0; nature.set(false); if (playing()) toggle(); say(T(L"Доброй ночи")); }
     // спектр
-    if (t - metered > 0.03) {
+    if (t - metered > (stage.shown && stage.mode == Stage::Visual ? 0.015 : 0.03)) { // визуализации уровни нужны на каждый кадр
         float dt = (float)std::min(t - metered, 0.2);
         metered = t;
         if (deck && playing()) {

@@ -377,16 +377,19 @@ final class Engine {
     func hall(_ volume: Double) {
         leaveHall(after: 0)
         let voice = AVAudioPlayerNode(), low = AVAudioUnitTimePitch(), echo = AVAudioUnitDelay(), room = AVAudioUnitReverb()
+        // эхо не умеет менять частоту и число каналов, это делает микшер перед ним
+        let wide = AVAudioMixerNode()
         let one = AVAudioFormat(standardFormatWithSampleRate: 22050, channels: 1)!, two = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2)!
         low.pitch = -180
         low.rate = 0.94
         (echo.delayTime, echo.feedback, echo.wetDryMix, echo.lowPassCutoff) = (0.42, 28, 14, 2600)
         room.loadFactoryPreset(.cathedral)
         room.wetDryMix = 38
-        hallNodes = [voice, low, echo, room]
+        hallNodes = [voice, low, wide, echo, room]
         hallNodes.forEach(audio.attach)
         audio.connect(voice, to: low, format: one)
-        audio.connect(low, to: echo, format: one)
+        audio.connect(low, to: wide, format: one)
+        audio.connect(wide, to: echo, format: two)
         audio.connect(echo, to: room, format: two)
         audio.connect(room, to: audio.mainMixerNode, format: two)
         voice.volume = Float(volume)
@@ -450,13 +453,13 @@ final class Engine {
             }
             return
         }
-        if hallNodes.count > 4 { pad.set(nil) }
+        if hallNodes.last is AVAudioSourceNode { pad.set(nil) }
         hallNodes.reversed().forEach(audio.detach)
         hallNodes = []
         if !core.playing && !calming { rest() }
     }
     private func fade(_ seconds: Double) {
-        if hallNodes.count > 4 { pad.set(nil) }
+        if hallNodes.last is AVAudioSourceNode { pad.set(nil) }
         hallTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in self?.leaveHall(after: 0) }
     }
 

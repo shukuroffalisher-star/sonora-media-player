@@ -97,6 +97,14 @@ final class VisualView: MTKView, MTKViewDelegate {
     /// Прошлые спектры, новые в начале.
     private var past: [[Float]] = []
     private var since: Float = 0
+    private static let beat: Float = 0.05
+    /// Спектр `age` шагов назад. Между шагами переходит плавно, поэтому картинка движется каждый кадр.
+    private func history(_ age: Float) -> [Float] {
+        guard let first = past.first else { return [Float](repeating: 0, count: bandCount) }
+        let x = max(age - since / Self.beat, 0), i = Int(x), f = x - Float(i)
+        guard i + 1 < past.count else { return i < past.count ? past[i] : first.map { _ in 0 } }
+        return zip(past[i], past[i + 1]).map { $0 + ($1 - $0) * f }
+    }
     private struct Spark { var at: Spot; var speed: Spot; var life: Float; var hue: Float }
     private var sparks: [Spark] = []
 
@@ -172,8 +180,8 @@ final class VisualView: MTKView, MTKViewDelegate {
         time += dt
         run += dt * (0.15 + bass * 1.4)
         since += dt
-        if since > 0.045 {
-            since = 0
+        while since >= Self.beat {
+            since -= Self.beat
             past.insert(m.bars, at: 0)
             if past.count > 48 { past.removeLast() }
         }
@@ -221,10 +229,10 @@ final class VisualView: MTKView, MTKViewDelegate {
         brush.glow(c, base * 2.6, hue(0.62 + time * 0.03), 0.06 + bass * 0.2)
         // эхо прошлых мгновений расходится наружу
         for k in stride(from: 5, to: min(past.count, 40), by: 5) {
-            let f = Float(k), grow = base * (1 + f * 0.045)
+            let f = Float(k), grow = base * (1 + f * 0.045), bars = history(f)
             brush.path((0...96).map { i in
                 let a = Float(i) / 96 * 2 * .pi, t = 1 - abs(Float(i) / 48 - 1)
-                return c + Spot(sin(a), cos(a)) * (grow + level(past[k], t) * base * 0.55)
+                return c + Spot(sin(a), cos(a)) * (grow + level(bars, t) * base * 0.55)
             }, 1.4, hue(0.62 + f * 0.012 + time * 0.03, 0.32 * (1 - f / 40)), closed: true)
         }
         for i in 0..<160 {
@@ -241,7 +249,7 @@ final class VisualView: MTKView, MTKViewDelegate {
         for k in stride(from: 25, through: 0, by: -1) {
             let z = (Float(k) + 1 - (run * 1.6).truncatingRemainder(dividingBy: 1)) / 26
             let size = far * pow(1 - z, 3) + 4, near = 1 - z
-            let bars = k + 1 < past.count ? past[k + 1] : [Float](repeating: 0, count: bandCount)
+            let bars = history(z * 26)
             let turn = time * 0.2 + z * 2.4
             brush.path((0...60).map { i in
                 let a = Float(i) / 60 * 2 * .pi, t = 1 - abs(Float(i) / 30 - 1)
@@ -273,7 +281,7 @@ final class VisualView: MTKView, MTKViewDelegate {
             let ink = hue(0.36 + k * 0.10 + sin(time * 0.05) * 0.05, 0.18 + band * 0.42)
             var before: (Spot, Spot, Spot)?
             for i in 0...120 {
-                let x = Float(i) / 120, slow = time * (0.22 + k * 0.05)
+                let x = Float(i) / 120, slow = (time * 0.6 + run) * (0.22 + k * 0.05)
                 let bend = sin(x * (3 + k) + slow) * 0.09 + sin(x * 7 - slow * 1.4 + k) * 0.05
                 let y = h * (0.66 - k * 0.07 + bend * (0.6 + band))
                 let high = h * (0.10 + band * 0.42) * (0.75 + 0.25 * sin(x * 23 + time))
@@ -314,21 +322,22 @@ final class VisualView: MTKView, MTKViewDelegate {
     private func mountains(_ w: Float, _ h: Float) {
         let rows = 34, ground = Ink(5 / 255, 6 / 255, 12 / 255, 1)
         for k in stride(from: rows - 1, through: 0, by: -1) {
-            let near = 1 - Float(k) / Float(rows)
+            // гряды плывут вдаль, новая вырастает впереди, последняя тает
+            let age = Float(k) + since / Self.beat, near = max(1 - age / Float(rows), 0), rise = min(age, 1)
             let bars = k < past.count ? past[k] : [Float](repeating: 0, count: bandCount)
             let y = h * (0.24 + 0.70 * pow(near, 1.6)), half = w * (0.22 + 0.34 * near)
             let high = h * 0.30 * (0.35 + near * 0.65)
             let points = (0...80).map { i -> Spot in
                 let x = Float(i) / 40 - 1
                 let v = level(bars, abs(x)) * (1 - pow(abs(x), 3))
-                return Spot(w / 2 + x * half, y - pow(max(v, 0), 1.4) * high)
+                return Spot(w / 2 + x * half, y - pow(max(v, 0), 1.4) * high * rise)
             }
             // передняя гряда закрывает заднюю
             for i in 1..<points.count {
                 let (a, b) = (points[i - 1], points[i]), low = y + h * 0.05
                 brush.quad([a, b, Spot(b.x, low), Spot(a.x, low)], [ground, ground, ground, ground])
             }
-            brush.path(points, 1 + near, hue(0.52 + (1 - near) * 0.35 + time * 0.02, 0.25 + near * 0.75))
+            brush.path(points, 1 + near, hue(0.52 + (1 - near) * 0.35 + time * 0.02, (0.25 + near * 0.75) * min(rise, Float(rows) - age)))
         }
     }
 }

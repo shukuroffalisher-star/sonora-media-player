@@ -521,6 +521,42 @@ private let home: URL = {
     }
 }
 
+/// Приветствие входит в уже играющий звук; голоса бывают с разной частотой. Ошибка здесь роняла всю программу.
+@Suite struct Hall {
+    @Test @MainActor func joinsRunningSound() async throws {
+        let engine = Engine()
+        engine.calm(CalmMix()) // тишина, но звуковая карта работает
+        for hz in [22050.0, 24000, 44100, 16000] {
+            engine.hall(0)
+            let f = AVAudioFormat(standardFormatWithSampleRate: hz, channels: 1)!
+            let b = try #require(AVAudioPCMBuffer(pcmFormat: f, frameCapacity: 2000))
+            b.frameLength = 2000
+            memset(b.floatChannelData![0], 0, 8000)
+            engine.say(b)
+            engine.say(pause: 0.05)
+            try await Task.sleep(for: .milliseconds(150))
+        }
+        engine.leaveHall(after: 0)
+        engine.calm(nil)
+        engine.hall(0) // без музыки, с хором
+        try await Task.sleep(for: .milliseconds(150))
+        engine.leaveHall(after: 0)
+    }
+    /// Уровни для визуализации не зависят от того, видно ли главное окно.
+    @Test @MainActor func visualKeepsItsOwnPace() async throws {
+        let player = Player()
+        player.meter.update([Float](repeating: 1, count: bandCount), 0)
+        let source = try #require(player.ui.visual.drawing.source)
+        var last = source().0.bars[0]
+        for _ in 0..<5 {
+            try await Task.sleep(for: .milliseconds(20))
+            let next = source().0.bars[0]
+            #expect(next < last)
+            last = next
+        }
+    }
+}
+
 /// Новая сцена не должна ждать, пока часы дойдут до кадров прежней.
 @Suite struct SceneChange {
     @Test @MainActor func nextFilmDoesNotWaitForTheOldOne() async throws {

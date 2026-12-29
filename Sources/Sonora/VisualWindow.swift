@@ -7,7 +7,7 @@ final class VisualWindow: NSObject, NSWindowDelegate {
     unowned let player: Player
     let window: Window
     private let root: Root
-    private let drawing = VisualView()
+    let drawing = VisualView()
     private let picture = PictureView()
     private let album = AlbumView()
     private let aerial = AerialView()
@@ -64,7 +64,9 @@ final class VisualWindow: NSObject, NSWindowDelegate {
         [drawing, picture, album, aerial, shade, bars, scroll, greeting].forEach(root.addSubview)
         root.resized = { [unowned self] in layout() }
         drawing.source = { [unowned player] in
-            (player.meter, player.playing ? player.engine.tap.samples(at: player.engine.position) : [Float](repeating: 0, count: 2048))
+            // главное окно, если его не видно, почти спит: уровни считаем сами на каждый кадр
+            player.measure()
+            return (player.meter, player.playing ? player.engine.tap.samples(at: player.engine.position) : [Float](repeating: 0, count: 2048))
         }
         player.scenes.changed = { [weak self] in self?.scenesChanged() }
         player.scenes.ready = { [weak self] id in
